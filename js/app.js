@@ -255,23 +255,34 @@
   // ===========================================================================
   // TRANSFERÊNCIA DE CRÉDITOS ENTRE JOGADORES (CARTEIRA)
   // ===========================================================================
+  function openTransferModal() {
+    const errBox = $("transfer-error");
+    if (errBox) errBox.classList.add("hidden");
+    const form = $("transfer-form");
+    if (form) form.reset();
+    const avail = $("transfer-available-credits");
+    if (avail) {
+      avail.textContent = formatCredits(state.user ? state.user.credits : 0);
+    }
+    openModal("modal-transfer");
+  }
+
   function initTransferModal() {
     const daySelect = $("transfer-bday-day");
-    for (let d = 1; d <= 31; d++) {
-      const opt = document.createElement("option");
-      const str = String(d).padStart(2, "0");
-      opt.value = str;
-      opt.textContent = str;
-      daySelect.appendChild(opt);
+    if (daySelect && daySelect.options.length <= 1) {
+      for (let d = 1; d <= 31; d++) {
+        const opt = document.createElement("option");
+        const str = String(d).padStart(2, "0");
+        opt.value = str;
+        opt.textContent = str;
+        daySelect.appendChild(opt);
+      }
     }
 
-    $("btn-open-transfer").addEventListener("click", () => {
-      $("transfer-error").classList.add("hidden");
-      $("transfer-form").reset();
-      $("transfer-available-credits").textContent = formatCredits(
-        state.user ? state.user.credits : 0
-      );
-      openModal("modal-transfer");
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.closest("#btn-open-transfer")) {
+        openTransferModal();
+      }
     });
 
     document.querySelectorAll(".transfer-chip").forEach((btn) => {
@@ -1370,5 +1381,9 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", init);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();
