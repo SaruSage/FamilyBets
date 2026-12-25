@@ -26,11 +26,13 @@ service cloud.firestore {
         && request.resource.data.firstName is string
         && request.resource.data.firstName.size() >= 2
         && request.resource.data.birthday is string
+        && request.resource.data.transferCode is string
+        && request.resource.data.transferCode.matches('^[0-9]{6}$')
         && request.resource.data.credits is number
         && request.resource.data.credits >= 0
         && request.resource.data.credits <= 50;
 
-      // 1) Próprio usuário atualizando avatar ou créditos (Quiz / Caça-Níqueis / envio de transferência — até 999.999)
+      // 1) Próprio usuário atualizando avatar, transferCode (se ainda não tinha) ou créditos (até 999.999)
       // 2) Anfitrião de uma sala ativa concedendo bônus ou debitando lote vencido (até 999.999)
       // 3) Transferência recebida de outro jogador (1 a 100.000 créditos, exigindo débito idêntico na carteira do remetente)
       allow update: if isSignedIn() && (
@@ -39,6 +41,8 @@ service cloud.firestore {
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.firstName == resource.data.firstName
           && request.resource.data.birthday == resource.data.birthday
+          && (!('transferCode' in resource.data)
+              || request.resource.data.transferCode == resource.data.transferCode)
           && request.resource.data.credits is number
           && request.resource.data.credits >= 0
           && request.resource.data.credits <= 999999

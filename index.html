@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,800;0,900;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261225-3" />
+  <link rel="stylesheet" href="css/styles.css?v=20261225-4" />
 </head>
 <body>
   <!-- Film Noir Atmosphere Layers -->
@@ -124,6 +124,12 @@
 
         <h2 id="launch-user-name" class="profile-name">Convidado</h2>
         <div id="launch-user-bday" class="profile-meta">Aniversário: --/--</div>
+
+        <button id="btn-copy-my-code" class="user-code-pill" type="button" title="Clique para copiar seu código de transferência">
+          <span class="user-code-label">MEU CÓDIGO</span>
+          <strong id="launch-transfer-code">------</strong>
+          <span class="copy-hint">📋</span>
+        </button>
 
         <button id="btn-open-transfer" class="credits-plaque credits-plaque-btn" type="button" title="Clique para enviar créditos a outro jogador" aria-label="Carteira de créditos — clique para enviar créditos">
           <span class="credits-plaque-label">SALDO DE CRÉDITOS</span>
@@ -576,34 +582,16 @@
         <strong>◈ <span id="transfer-available-credits">0</span></strong>
       </div>
 
+      <div class="transfer-mycode-bar">
+        <span>Seu código para receber:</span>
+        <strong id="transfer-my-code">------</strong>
+      </div>
+
       <form id="transfer-form" class="noir-form" autocomplete="off">
         <div class="form-group">
-          <label for="transfer-name">Primeiro Nome do Destinatário</label>
-          <input id="transfer-name" type="text" placeholder="Ex: Arthur" maxlength="24" required />
-        </div>
-
-        <div class="form-group">
-          <label>Aniversário do Destinatário</label>
-          <div class="birthday-row">
-            <select id="transfer-bday-day" required aria-label="Dia do aniversário do destinatário">
-              <option value="">Dia</option>
-            </select>
-            <select id="transfer-bday-month" required aria-label="Mês do aniversário do destinatário">
-              <option value="">Mês</option>
-              <option value="01">Janeiro</option>
-              <option value="02">Fevereiro</option>
-              <option value="03">Março</option>
-              <option value="04">Abril</option>
-              <option value="05">Maio</option>
-              <option value="06">Junho</option>
-              <option value="07">Julho</option>
-              <option value="08">Agosto</option>
-              <option value="09">Setembro</option>
-              <option value="10">Outubro</option>
-              <option value="11">Novembro</option>
-              <option value="12">Dezembro</option>
-            </select>
-          </div>
+          <label for="transfer-code">Código do Destinatário (6 dígitos)</label>
+          <input id="transfer-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required />
+          <small class="field-hint">Digite apenas o código de 6 números do jogador que vai receber.</small>
         </div>
 
         <div class="form-group">
@@ -636,13 +624,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <!-- App Modules -->
-  <script src="js/firebase-config.js?v=20261225-3"></script>
-  <script src="js/avatars.js?v=20261225-3"></script>
-  <script src="js/audio.js?v=20261225-3"></script>
-  <script src="js/quiz-biblical.js?v=20261225-3"></script>
-  <script src="js/quiz-general.js?v=20261225-3"></script>
-  <script src="js/quiz-data.js?v=20261225-3"></script>
-  <script src="js/store.js?v=20261225-3"></script>
-  <script src="js/app.js?v=20261225-3"></script>
+  <script src="js/firebase-config.js?v=20261225-4"></script>
+  <script src="js/avatars.js?v=20261225-4"></script>
+  <script src="js/audio.js?v=20261225-4"></script>
+  <script src="js/quiz-biblical.js?v=20261225-4"></script>
+  <script src="js/quiz-general.js?v=20261225-4"></script>
+  <script src="js/quiz-data.js?v=20261225-4"></script>
+  <script src="js/store.js?v=20261225-4"></script>
+  <script src="js/app.js?v=20261225-4"></script>
 </body>
 </html>

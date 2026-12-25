@@ -102,6 +102,7 @@
     $("launch-avatar-img").src = u.avatar;
     $("launch-user-name").textContent = u.firstName;
     $("launch-user-bday").textContent = `Aniversário: ${u.birthday}`;
+    $("launch-transfer-code").textContent = u.transferCode || "------";
     $("launch-credits").textContent = creditsStr;
 
     $("games-credits").textContent = creditsStr;
@@ -110,6 +111,7 @@
     $("auction-hub-credits").textContent = creditsStr;
     $("room-user-credits").textContent = creditsStr;
     $("transfer-available-credits").textContent = creditsStr;
+    $("transfer-my-code").textContent = u.transferCode || "------";
   }
 
   // ===========================================================================
@@ -253,7 +255,7 @@
   }
 
   // ===========================================================================
-  // TRANSFERÊNCIA DE CRÉDITOS ENTRE JOGADORES (CARTEIRA)
+  // TRANSFERÊNCIA DE CRÉDITOS ENTRE JOGADORES (CARTEIRA — CÓDIGO 6 DÍGITOS)
   // ===========================================================================
   function openTransferModal() {
     const errBox = $("transfer-error");
@@ -264,25 +266,33 @@
     if (avail) {
       avail.textContent = formatCredits(state.user ? state.user.credits : 0);
     }
+    const myCode = $("transfer-my-code");
+    if (myCode) {
+      myCode.textContent = (state.user && state.user.transferCode) || "------";
+    }
     openModal("modal-transfer");
   }
 
   function initTransferModal() {
-    const daySelect = $("transfer-bday-day");
-    if (daySelect && daySelect.options.length <= 1) {
-      for (let d = 1; d <= 31; d++) {
-        const opt = document.createElement("option");
-        const str = String(d).padStart(2, "0");
-        opt.value = str;
-        opt.textContent = str;
-        daySelect.appendChild(opt);
-      }
-    }
-
     document.addEventListener("click", (e) => {
       if (e.target && e.target.closest("#btn-open-transfer")) {
         openTransferModal();
       }
+    });
+
+    $("btn-copy-my-code").addEventListener("click", async () => {
+      const code = state.user && state.user.transferCode;
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast(`Seu código ${code} foi copiado!`, "gold");
+      } catch {
+        showToast(`Seu código de transferência: ${code}`);
+      }
+    });
+
+    $("transfer-code").addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
     });
 
     document.querySelectorAll(".transfer-chip").forEach((btn) => {
@@ -296,18 +306,11 @@
       const errBox = $("transfer-error");
       errBox.classList.add("hidden");
 
-      const firstName = $("transfer-name").value.trim().split(/\s+/)[0] || "";
-      const day = $("transfer-bday-day").value;
-      const month = $("transfer-bday-month").value;
+      const transferCode = $("transfer-code").value.replace(/\D/g, "");
       const amount = Math.round(Number($("transfer-amount").value));
 
-      if (!firstName || firstName.length < 2) {
-        errBox.textContent = "Informe o primeiro nome do destinatário.";
-        errBox.classList.remove("hidden");
-        return;
-      }
-      if (!day || !month) {
-        errBox.textContent = "Selecione o dia e o mês de aniversário do destinatário.";
+      if (!/^\d{6}$/.test(transferCode)) {
+        errBox.textContent = "Digite exatamente os 6 números do código do destinatário.";
         errBox.classList.remove("hidden");
         return;
       }
@@ -327,8 +330,7 @@
 
       try {
         const result = await Store.transferCredits({
-          firstName,
-          birthday: `${day}/${month}`,
+          transferCode,
           amount
         });
         AudioFX.bonus();

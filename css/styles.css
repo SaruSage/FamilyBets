@@ -635,7 +635,41 @@ label {
   color: var(--smoke);
   font-size: 1rem;
   margin-top: 2px;
-  margin-bottom: 18px;
+  margin-bottom: 10px;
+}
+
+.user-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 16px;
+  padding: 6px 14px;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--parchment);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.user-code-pill:hover {
+  border-color: var(--gold-bright);
+  background: rgba(212, 175, 55, 0.16);
+}
+
+.user-code-label {
+  font-family: var(--font-deco);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: var(--smoke);
+}
+
+.user-code-pill strong {
+  font-family: var(--font-deco);
+  letter-spacing: 0.2em;
+  color: var(--gold-bright);
+  font-size: 0.94rem;
 }
 
 .credits-plaque {
@@ -686,7 +720,7 @@ label {
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   background: #100e0b;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -698,6 +732,35 @@ label {
   font-family: var(--font-deco);
   color: var(--gold-bright);
   font-size: 1rem;
+}
+
+.transfer-mycode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  margin-bottom: 16px;
+  background: rgba(212, 175, 55, 0.06);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  color: var(--smoke);
+}
+
+.transfer-mycode-bar strong {
+  font-family: var(--font-deco);
+  letter-spacing: 0.2em;
+  color: var(--ivory);
+  font-size: 0.96rem;
+}
+
+#transfer-code {
+  text-align: center;
+  font-family: var(--font-deco);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: var(--gold-bright);
 }
 
 .credits-plaque-label {

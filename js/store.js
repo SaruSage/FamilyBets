@@ -54,6 +54,10 @@
     return code;
   }
 
+  function generateTransferCode() {
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
   // ===========================================================================
   // BACKEND 1: FIREBASE (AUTH + CLOUD FIRESTORE)
   // ===========================================================================
@@ -67,6 +71,19 @@
 
     let currentUserProfile = null;
     let userUnsub = null;
+
+    async function allocateUniqueTransferCode() {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const candidate = generateTransferCode();
+        const existing = await db
+          .collection("users")
+          .where("transferCode", "==", candidate)
+          .limit(1)
+          .get();
+        if (existing.empty) return candidate;
+      }
+      return generateTransferCode();
+    }
 
     function getAuthErrorMessage(err) {
       const code = err && err.code ? err.code : "";
@@ -105,9 +122,21 @@
           }
           const userRef = db.collection("users").doc(fbUser.uid);
           userUnsub = userRef.onSnapshot(
-            (snap) => {
+            async (snap) => {
               if (snap.exists) {
-                currentUserProfile = { uid: fbUser.uid, ...snap.data() };
+                const data = snap.data();
+                if (!data.transferCode) {
+                  const newCode = await allocateUniqueTransferCode();
+                  userRef
+                    .update({
+                      transferCode: newCode,
+                      updatedAt: FieldValue.serverTimestamp()
+                    })
+                    .catch(() => {});
+                  currentUserProfile = { uid: fbUser.uid, ...data, transferCode: newCode };
+                } else {
+                  currentUserProfile = { uid: fbUser.uid, ...data };
+                }
                 callback(currentUserProfile);
               }
             },
@@ -128,10 +157,12 @@
         try {
           const cred = await auth.createUserWithEmailAndPassword(email, pin);
           const uid = cred.user.uid;
+          const transferCode = await allocateUniqueTransferCode();
           const profile = {
             uid,
             firstName: cleanFirst,
             birthday,
+            transferCode,
             avatar: window.NoirAvatars.getDefaultAvatar(cleanFirst + birthday),
             credits: INITIAL_CREDITS,
             createdAt: FieldValue.serverTimestamp(),
@@ -153,10 +184,12 @@
           const uid = cred.user.uid;
           const snap = await db.collection("users").doc(uid).get();
           if (!snap.exists) {
+            const transferCode = await allocateUniqueTransferCode();
             const profile = {
               uid,
               firstName: cleanFirst,
               birthday,
+              transferCode,
               avatar: window.NoirAvatars.getDefaultAvatar(cleanFirst + birthday),
               credits: INITIAL_CREDITS,
               createdAt: FieldValue.serverTimestamp(),
@@ -165,7 +198,17 @@
             await db.collection("users").doc(uid).set(profile);
             currentUserProfile = { ...profile };
           } else {
-            currentUserProfile = { uid, ...snap.data() };
+            const data = snap.data();
+            if (!data.transferCode) {
+              const transferCode = await allocateUniqueTransferCode();
+              await db.collection("users").doc(uid).update({
+                transferCode,
+                updatedAt: FieldValue.serverTimestamp()
+              });
+              currentUserProfile = { uid, ...data, transferCode };
+            } else {
+              currentUserProfile = { uid, ...data };
+            }
           }
           return currentUserProfile;
         } catch (err) {
@@ -215,17 +258,13 @@
         });
       },
 
-      async transferCredits({ firstName, birthday, amount }) {
+      async transferCredits({ transferCode, amount }) {
         if (!currentUserProfile) throw new Error("Usuário não autenticado.");
-        const cleanFirst = normalizeFirstName(firstName);
-        const targetSlug = slugify(cleanFirst);
+        const cleanCode = String(transferCode || "").replace(/\D/g, "");
         const val = Math.round(Number(amount));
 
-        if (!cleanFirst || cleanFirst.length < 2) {
-          throw new Error("Informe o primeiro nome do destinatário.");
-        }
-        if (!birthday) {
-          throw new Error("Selecione o dia e o mês de aniversário do destinatário.");
+        if (!/^\d{6}$/.test(cleanCode)) {
+          throw new Error("Digite o código de 6 dígitos do destinatário.");
         }
         if (!Number.isFinite(val) || val < 1) {
           throw new Error("Informe um valor válido (mínimo 1 crédito).");
@@ -236,26 +275,23 @@
 
         const qSnap = await db
           .collection("users")
-          .where("birthday", "==", birthday)
+          .where("transferCode", "==", cleanCode)
+          .limit(1)
           .get();
 
-        let recipientDoc = null;
-        qSnap.forEach((doc) => {
-          const data = doc.data();
-          if (!recipientDoc && slugify(data.firstName) === targetSlug) {
-            recipientDoc = { uid: doc.id, ...data };
-          }
-        });
-
-        if (!recipientDoc) {
-          throw new Error("Usuário não encontrado. Confira o primeiro nome e o aniversário.");
+        if (qSnap.empty) {
+          throw new Error("Nenhum jogador encontrado com este código de 6 dígitos.");
         }
-        if (recipientDoc.uid === currentUserProfile.uid) {
-          throw new Error("Você não pode transferir créditos para si mesmo.");
+
+        const recipientSnap = qSnap.docs[0];
+        const recipientUid = recipientSnap.id;
+
+        if (recipientUid === currentUserProfile.uid) {
+          throw new Error("Você não pode transferir créditos para o seu próprio código.");
         }
 
         const senderRef = db.collection("users").doc(currentUserProfile.uid);
-        const recipientRef = db.collection("users").doc(recipientDoc.uid);
+        const recipientRef = db.collection("users").doc(recipientUid);
         const transferId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
         return db.runTransaction(async (tx) => {
@@ -768,11 +804,23 @@
       }
     }
 
+    function allocateDemoTransferCode(users) {
+      const used = new Set(Object.values(users).map((u) => u.transferCode).filter(Boolean));
+      let code = generateTransferCode();
+      while (used.has(code)) code = generateTransferCode();
+      return code;
+    }
+
     function getCurrentUser() {
       const uid = getSessionUid();
       if (!uid) return null;
       const users = getUsers();
-      return users[uid] ? { ...users[uid] } : null;
+      if (!users[uid]) return null;
+      if (!users[uid].transferCode) {
+        users[uid].transferCode = allocateDemoTransferCode(users);
+        saveUsers(users);
+      }
+      return { ...users[uid] };
     }
 
     function emitAllUpdates() {
@@ -830,6 +878,7 @@
           pin,
           firstName: cleanFirst,
           birthday,
+          transferCode: allocateDemoTransferCode(users),
           avatar: window.NoirAvatars.getDefaultAvatar(cleanFirst + birthday),
           credits: INITIAL_CREDITS,
           createdAt: Date.now()
@@ -890,18 +939,14 @@
         return next;
       },
 
-      async transferCredits({ firstName, birthday, amount }) {
+      async transferCredits({ transferCode, amount }) {
         const senderUid = getSessionUid();
         if (!senderUid) throw new Error("Usuário não autenticado.");
-        const cleanFirst = normalizeFirstName(firstName);
-        const targetSlug = slugify(cleanFirst);
+        const cleanCode = String(transferCode || "").replace(/\D/g, "");
         const val = Math.round(Number(amount));
 
-        if (!cleanFirst || cleanFirst.length < 2) {
-          throw new Error("Informe o primeiro nome do destinatário.");
-        }
-        if (!birthday) {
-          throw new Error("Selecione o dia e o mês de aniversário do destinatário.");
+        if (!/^\d{6}$/.test(cleanCode)) {
+          throw new Error("Digite o código de 6 dígitos do destinatário.");
         }
         if (!Number.isFinite(val) || val < 1) {
           throw new Error("Informe um valor válido (mínimo 1 crédito).");
@@ -914,14 +959,12 @@
         const sender = users[senderUid];
         if (!sender) throw new Error("Usuário não encontrado.");
 
-        const recipient = Object.values(users).find(
-          (u) => u.birthday === birthday && slugify(u.firstName) === targetSlug
-        );
+        const recipient = Object.values(users).find((u) => u.transferCode === cleanCode);
         if (!recipient) {
-          throw new Error("Usuário não encontrado. Confira o primeiro nome e o aniversário.");
+          throw new Error("Nenhum jogador encontrado com este código de 6 dígitos.");
         }
         if (recipient.uid === senderUid) {
-          throw new Error("Você não pode transferir créditos para si mesmo.");
+          throw new Error("Você não pode transferir créditos para o seu próprio código.");
         }
 
         const senderCredits = Number(sender.credits || 0);
