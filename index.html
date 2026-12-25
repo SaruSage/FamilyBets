@@ -125,13 +125,14 @@
         <h2 id="launch-user-name" class="profile-name">Convidado</h2>
         <div id="launch-user-bday" class="profile-meta">Aniversário: --/--</div>
 
-        <div class="credits-plaque" aria-label="Saldo de créditos (somente leitura)">
+        <button id="btn-open-transfer" class="credits-plaque credits-plaque-btn" type="button" title="Clique para enviar créditos a outro jogador" aria-label="Carteira de créditos — clique para enviar créditos">
           <span class="credits-plaque-label">SALDO DE CRÉDITOS</span>
           <div class="credits-plaque-value">
             <span class="coin-glyph">◈</span>
             <span id="launch-credits">0</span>
           </div>
-        </div>
+          <span class="credits-plaque-action">⇄ Enviar créditos</span>
+        </button>
       </section>
 
       <section class="launch-cta-grid">
@@ -552,6 +553,80 @@
         <button class="btn btn-outline" data-close="modal-bonus" type="button">Cancelar</button>
         <button id="btn-confirm-bonus" class="btn btn-gold" type="button">Enviar Bônus</button>
       </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: ENVIAR CRÉDITOS ENTRE JOGADORES (CARTEIRA)
+  ========================================================= -->
+  <div id="modal-transfer" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-transfer-title">
+    <div class="noir-card modal-card art-deco-frame">
+      <div class="deco-corner tl"></div>
+      <div class="deco-corner tr"></div>
+      <div class="deco-corner bl"></div>
+      <div class="deco-corner br"></div>
+
+      <div class="modal-header">
+        <h3 id="modal-transfer-title">Enviar Créditos</h3>
+        <button class="modal-close" data-close="modal-transfer" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="transfer-balance-bar">
+        <span>Saldo disponível:</span>
+        <strong>◈ <span id="transfer-available-credits">0</span></strong>
+      </div>
+
+      <form id="transfer-form" class="noir-form" autocomplete="off">
+        <div class="form-group">
+          <label for="transfer-name">Primeiro Nome do Destinatário</label>
+          <input id="transfer-name" type="text" placeholder="Ex: Arthur" maxlength="24" required />
+        </div>
+
+        <div class="form-group">
+          <label>Aniversário do Destinatário</label>
+          <div class="birthday-row">
+            <select id="transfer-bday-day" required aria-label="Dia do aniversário do destinatário">
+              <option value="">Dia</option>
+            </select>
+            <select id="transfer-bday-month" required aria-label="Mês do aniversário do destinatário">
+              <option value="">Mês</option>
+              <option value="01">Janeiro</option>
+              <option value="02">Fevereiro</option>
+              <option value="03">Março</option>
+              <option value="04">Abril</option>
+              <option value="05">Maio</option>
+              <option value="06">Junho</option>
+              <option value="07">Julho</option>
+              <option value="08">Agosto</option>
+              <option value="09">Setembro</option>
+              <option value="10">Outubro</option>
+              <option value="11">Novembro</option>
+              <option value="12">Dezembro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="transfer-amount">Valor a Enviar (máx. 100.000)</label>
+          <input id="transfer-amount" type="number" min="1" max="100000" step="1" placeholder="Ex: 50" inputmode="numeric" required />
+          <small class="field-hint">Limite máximo de 100.000 créditos por transferência.</small>
+        </div>
+
+        <div class="quick-chips">
+          <button class="chip-btn transfer-chip" data-transfer="50" type="button">50</button>
+          <button class="chip-btn transfer-chip" data-transfer="100" type="button">100</button>
+          <button class="chip-btn transfer-chip" data-transfer="500" type="button">500</button>
+          <button class="chip-btn transfer-chip" data-transfer="1000" type="button">1.000</button>
+          <button class="chip-btn transfer-chip" data-transfer="10000" type="button">10.000</button>
+        </div>
+
+        <div id="transfer-error" class="form-error hidden" role="alert"></div>
+
+        <div class="modal-footer-btns">
+          <button class="btn btn-outline" data-close="modal-transfer" type="button">Cancelar</button>
+          <button id="btn-confirm-transfer" class="btn btn-gold" type="submit">Enviar Créditos</button>
+        </div>
+      </form>
     </div>
   </div>
 

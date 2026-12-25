@@ -6,6 +6,7 @@
 (function () {
   const INITIAL_CREDITS = 50;
   const MAX_CREDITS = 999999;
+  const MAX_TRANSFER = 100000;
   const MIN_BID_INCREMENT = 8;
 
   function clampCredits(val) {
@@ -89,6 +90,7 @@
       mode: "firebase",
       MIN_BID_INCREMENT,
       MAX_CREDITS,
+      MAX_TRANSFER,
 
       onAuthStateChanged(callback) {
         return auth.onAuthStateChanged(async (fbUser) => {
@@ -210,6 +212,93 @@
             updatedAt: FieldValue.serverTimestamp()
           });
           return next;
+        });
+      },
+
+      async transferCredits({ firstName, birthday, amount }) {
+        if (!currentUserProfile) throw new Error("Usuário não autenticado.");
+        const cleanFirst = normalizeFirstName(firstName);
+        const targetSlug = slugify(cleanFirst);
+        const val = Math.round(Number(amount));
+
+        if (!cleanFirst || cleanFirst.length < 2) {
+          throw new Error("Informe o primeiro nome do destinatário.");
+        }
+        if (!birthday) {
+          throw new Error("Selecione o dia e o mês de aniversário do destinatário.");
+        }
+        if (!Number.isFinite(val) || val < 1) {
+          throw new Error("Informe um valor válido (mínimo 1 crédito).");
+        }
+        if (val > MAX_TRANSFER) {
+          throw new Error("O valor máximo por transferência é de 100.000 créditos.");
+        }
+
+        const qSnap = await db
+          .collection("users")
+          .where("birthday", "==", birthday)
+          .get();
+
+        let recipientDoc = null;
+        qSnap.forEach((doc) => {
+          const data = doc.data();
+          if (!recipientDoc && slugify(data.firstName) === targetSlug) {
+            recipientDoc = { uid: doc.id, ...data };
+          }
+        });
+
+        if (!recipientDoc) {
+          throw new Error("Usuário não encontrado. Confira o primeiro nome e o aniversário.");
+        }
+        if (recipientDoc.uid === currentUserProfile.uid) {
+          throw new Error("Você não pode transferir créditos para si mesmo.");
+        }
+
+        const senderRef = db.collection("users").doc(currentUserProfile.uid);
+        const recipientRef = db.collection("users").doc(recipientDoc.uid);
+        const transferId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+        return db.runTransaction(async (tx) => {
+          const [sSnap, rSnap] = await Promise.all([
+            tx.get(senderRef),
+            tx.get(recipientRef)
+          ]);
+          if (!sSnap.exists || !rSnap.exists) {
+            throw new Error("Conta não encontrada para realizar a transferência.");
+          }
+          const senderData = sSnap.data();
+          const recipientData = rSnap.data();
+          const senderCredits = Number(senderData.credits || 0);
+          const recipientCredits = Number(recipientData.credits || 0);
+
+          if (val > senderCredits) {
+            throw new Error(
+              `Créditos insuficientes. Seu saldo é ${senderCredits.toLocaleString("pt-BR")} créditos.`
+            );
+          }
+          if (recipientCredits + val > MAX_CREDITS) {
+            throw new Error(
+              `${recipientData.firstName} ultrapassaria o limite máximo de 999.999 créditos.`
+            );
+          }
+
+          tx.update(senderRef, {
+            credits: senderCredits - val,
+            updatedAt: FieldValue.serverTimestamp()
+          });
+          tx.update(recipientRef, {
+            credits: recipientCredits + val,
+            lastTransferId: transferId,
+            lastTransferFrom: senderData.firstName,
+            lastTransferAmount: val,
+            updatedAt: FieldValue.serverTimestamp()
+          });
+
+          return {
+            recipientName: recipientData.firstName,
+            amount: val,
+            newSenderCredits: senderCredits - val
+          };
         });
       },
 
@@ -360,11 +449,38 @@
         await batch.commit();
       },
 
-      async setDoleStage(code, stage) {
-        await db.collection("rooms").doc(code).update({
-          status: "countdown",
-          countdownStage: stage,
-          updatedAt: FieldValue.serverTimestamp()
+      async setDoleStage(code, stage, expectedBid) {
+        const roomRef = db.collection("rooms").doc(code);
+        return db.runTransaction(async (tx) => {
+          const snap = await tx.get(roomRef);
+          if (!snap.exists) return false;
+          const room = snap.data();
+
+          if (stage === 1) {
+            if (room.status !== "open") return false;
+            tx.update(roomRef, {
+              status: "countdown",
+              countdownStage: 1,
+              updatedAt: FieldValue.serverTimestamp()
+            });
+            return { ok: true, highestBid: room.highestBid ?? null };
+          }
+
+          // Estágios 2 e 3: só avançam se a contagem NÃO tiver sido interrompida por um novo lance
+          if (
+            room.status !== "countdown" ||
+            room.countdownStage !== stage - 1 ||
+            (room.highestBid ?? null) !== (expectedBid ?? null)
+          ) {
+            return { ok: false, highestBid: room.highestBid ?? null };
+          }
+
+          tx.update(roomRef, {
+            status: "countdown",
+            countdownStage: stage,
+            updatedAt: FieldValue.serverTimestamp()
+          });
+          return { ok: true, highestBid: room.highestBid ?? null };
         });
       },
 
@@ -376,13 +492,22 @@
         });
       },
 
-      async finalizeAuction(code) {
+      async finalizeAuction(code, expectedBid) {
         const roomRef = db.collection("rooms").doc(code);
         return db.runTransaction(async (tx) => {
           const roomSnap = await tx.get(roomRef);
           if (!roomSnap.exists) throw new Error("Sala não encontrada.");
           const room = roomSnap.data();
           if (room.status === "winner") return room;
+
+          // Se um novo lance interrompeu a contagem antes do fim do Dolê 3, NÃO encerra o leilão
+          if (
+            room.status !== "countdown" ||
+            room.countdownStage !== 3 ||
+            (expectedBid !== undefined && (room.highestBid ?? null) !== (expectedBid ?? null))
+          ) {
+            return { ...room, aborted: true };
+          }
 
           const winnerId = room.highestBidderId || null;
           const winningValue = room.highestBid != null ? Number(room.highestBid) : null;
@@ -678,6 +803,7 @@
       mode: "demo",
       MIN_BID_INCREMENT,
       MAX_CREDITS,
+      MAX_TRANSFER,
 
       onAuthStateChanged(callback) {
         authListeners.add(callback);
@@ -762,6 +888,68 @@
         saveUsers(users);
         emitAllUpdates();
         return next;
+      },
+
+      async transferCredits({ firstName, birthday, amount }) {
+        const senderUid = getSessionUid();
+        if (!senderUid) throw new Error("Usuário não autenticado.");
+        const cleanFirst = normalizeFirstName(firstName);
+        const targetSlug = slugify(cleanFirst);
+        const val = Math.round(Number(amount));
+
+        if (!cleanFirst || cleanFirst.length < 2) {
+          throw new Error("Informe o primeiro nome do destinatário.");
+        }
+        if (!birthday) {
+          throw new Error("Selecione o dia e o mês de aniversário do destinatário.");
+        }
+        if (!Number.isFinite(val) || val < 1) {
+          throw new Error("Informe um valor válido (mínimo 1 crédito).");
+        }
+        if (val > MAX_TRANSFER) {
+          throw new Error("O valor máximo por transferência é de 100.000 créditos.");
+        }
+
+        const users = getUsers();
+        const sender = users[senderUid];
+        if (!sender) throw new Error("Usuário não encontrado.");
+
+        const recipient = Object.values(users).find(
+          (u) => u.birthday === birthday && slugify(u.firstName) === targetSlug
+        );
+        if (!recipient) {
+          throw new Error("Usuário não encontrado. Confira o primeiro nome e o aniversário.");
+        }
+        if (recipient.uid === senderUid) {
+          throw new Error("Você não pode transferir créditos para si mesmo.");
+        }
+
+        const senderCredits = Number(sender.credits || 0);
+        const recipientCredits = Number(recipient.credits || 0);
+        if (val > senderCredits) {
+          throw new Error(
+            `Créditos insuficientes. Seu saldo é ${senderCredits.toLocaleString("pt-BR")} créditos.`
+          );
+        }
+        if (recipientCredits + val > MAX_CREDITS) {
+          throw new Error(
+            `${recipient.firstName} ultrapassaria o limite máximo de 999.999 créditos.`
+          );
+        }
+
+        sender.credits = senderCredits - val;
+        recipient.credits = recipientCredits + val;
+        recipient.lastTransferId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        recipient.lastTransferFrom = sender.firstName;
+        recipient.lastTransferAmount = val;
+
+        saveUsers(users);
+        emitAllUpdates();
+        return {
+          recipientName: recipient.firstName,
+          amount: val,
+          newSenderCredits: sender.credits
+        };
       },
 
       async createRoom() {
@@ -893,14 +1081,33 @@
         emitAllUpdates();
       },
 
-      async setDoleStage(code, stage) {
+      async setDoleStage(code, stage, expectedBid) {
         const rooms = getRooms();
         const room = rooms[code];
-        if (!room) return;
+        if (!room) return { ok: false, highestBid: null };
+
+        if (stage === 1) {
+          if (room.status !== "open") return { ok: false, highestBid: room.highestBid ?? null };
+          room.status = "countdown";
+          room.countdownStage = 1;
+          saveRooms(rooms);
+          emitAllUpdates();
+          return { ok: true, highestBid: room.highestBid ?? null };
+        }
+
+        if (
+          room.status !== "countdown" ||
+          room.countdownStage !== stage - 1 ||
+          (room.highestBid ?? null) !== (expectedBid ?? null)
+        ) {
+          return { ok: false, highestBid: room.highestBid ?? null };
+        }
+
         room.status = "countdown";
         room.countdownStage = stage;
         saveRooms(rooms);
         emitAllUpdates();
+        return { ok: true, highestBid: room.highestBid ?? null };
       },
 
       async cancelDole(code) {
@@ -913,10 +1120,18 @@
         emitAllUpdates();
       },
 
-      async finalizeAuction(code) {
+      async finalizeAuction(code, expectedBid) {
         const rooms = getRooms();
         const room = rooms[code];
         if (!room || room.status === "winner") return room;
+
+        if (
+          room.status !== "countdown" ||
+          room.countdownStage !== 3 ||
+          (expectedBid !== undefined && (room.highestBid ?? null) !== (expectedBid ?? null))
+        ) {
+          return { ...room, aborted: true };
+        }
 
         const winnerId = room.highestBidderId || null;
         const winningValue = room.highestBid != null ? Number(room.highestBid) : null;

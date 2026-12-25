@@ -32,9 +32,12 @@
     participants: [],
     unsubRoom: null,
     doleTimer: null,
+    doleRunId: 0,
+    doleBidSnapshot: null,
     lastDoleStagePlayed: 0,
     lastWinnerRoundPlayed: -1,
     lastBonusIdSeen: null,
+    lastTransferIdSeen: null,
     bonusTarget: null // "ALL" | participant object
   };
 
@@ -106,6 +109,7 @@
     $("slots-credits").textContent = creditsStr;
     $("auction-hub-credits").textContent = creditsStr;
     $("room-user-credits").textContent = creditsStr;
+    $("transfer-available-credits").textContent = creditsStr;
   }
 
   // ===========================================================================
@@ -244,6 +248,89 @@
         showToast(err.message || "Não foi possível carregar a imagem.", "error");
       } finally {
         e.target.value = "";
+      }
+    });
+  }
+
+  // ===========================================================================
+  // TRANSFERÊNCIA DE CRÉDITOS ENTRE JOGADORES (CARTEIRA)
+  // ===========================================================================
+  function initTransferModal() {
+    const daySelect = $("transfer-bday-day");
+    for (let d = 1; d <= 31; d++) {
+      const opt = document.createElement("option");
+      const str = String(d).padStart(2, "0");
+      opt.value = str;
+      opt.textContent = str;
+      daySelect.appendChild(opt);
+    }
+
+    $("btn-open-transfer").addEventListener("click", () => {
+      $("transfer-error").classList.add("hidden");
+      $("transfer-form").reset();
+      $("transfer-available-credits").textContent = formatCredits(
+        state.user ? state.user.credits : 0
+      );
+      openModal("modal-transfer");
+    });
+
+    document.querySelectorAll(".transfer-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("transfer-amount").value = btn.dataset.transfer;
+      });
+    });
+
+    $("transfer-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = $("transfer-error");
+      errBox.classList.add("hidden");
+
+      const firstName = $("transfer-name").value.trim().split(/\s+/)[0] || "";
+      const day = $("transfer-bday-day").value;
+      const month = $("transfer-bday-month").value;
+      const amount = Math.round(Number($("transfer-amount").value));
+
+      if (!firstName || firstName.length < 2) {
+        errBox.textContent = "Informe o primeiro nome do destinatário.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!day || !month) {
+        errBox.textContent = "Selecione o dia e o mês de aniversário do destinatário.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!Number.isFinite(amount) || amount < 1) {
+        errBox.textContent = "Informe um valor válido (mínimo 1 crédito).";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (amount > Store.MAX_TRANSFER) {
+        errBox.textContent = "O valor máximo por transferência é de 100.000 créditos.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const submitBtn = $("btn-confirm-transfer");
+      submitBtn.disabled = true;
+
+      try {
+        const result = await Store.transferCredits({
+          firstName,
+          birthday: `${day}/${month}`,
+          amount
+        });
+        AudioFX.bonus();
+        closeModal("modal-transfer");
+        showToast(
+          `✦ Transferência enviada! ${formatCredits(result.amount)} créditos para ${result.recipientName}.`,
+          "gold"
+        );
+      } catch (err) {
+        errBox.textContent = err.message || "Não foi possível realizar a transferência.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
       }
     });
   }
@@ -594,6 +681,8 @@
   // SALA DE LEILÃO AO VIVO
   // ===========================================================================
   function clearDoleTimer() {
+    state.doleRunId += 1;
+    state.doleBidSnapshot = null;
     if (state.doleTimer) {
       clearTimeout(state.doleTimer);
       state.doleTimer = null;
@@ -653,12 +742,29 @@
     state.room = room;
     const isHost = isHostOfCurrentRoom();
 
-    // Se um novo lance chegou durante a contagem, cancela o timer local do anfitrião
-    if (isHost && state.doleTimer && room.status !== "countdown") {
+    // Se um novo lance chegou durante a contagem, interrompe imediatamente o Dolê
+    const bidInterruptedDole =
+      prevRoom &&
+      prevRoom.status === "countdown" &&
+      room.status === "open" &&
+      (room.highestBid ?? null) !== (prevRoom.highestBid ?? null);
+
+    if (
+      isHost &&
+      (state.doleTimer || state.doleBidSnapshot !== null) &&
+      (room.status !== "countdown" || (room.highestBid ?? null) !== state.doleBidSnapshot)
+    ) {
       clearDoleTimer();
-      if (prevRoom && prevRoom.status === "countdown" && room.status === "open") {
-        showToast("Novo lance recebido! Contagem Dolê interrompida.", "gold");
-      }
+    }
+
+    if (bidInterruptedDole) {
+      AudioFX.bid();
+      showToast(
+        isHost
+          ? "Novo lance recebido! Contagem Dolê interrompida — aperte o botão para recomeçar."
+          : "Novo lance recebido! Contagem Dolê interrompida.",
+        "gold"
+      );
     }
 
     // Notificação de bônus ao vivo
@@ -933,23 +1039,57 @@
   }
 
   // Contagem Dolê Uma (3s) -> Dolê Duas (3s) -> Dolê Três (3s) -> Vencedor
+  // Qualquer novo lance interrompe imediatamente; só retoma quando o leiloeiro apertar o botão novamente.
   async function startDoleCountdown() {
     if (!isHostOfCurrentRoom() || !state.roomCode) return;
     clearDoleTimer();
+    const runId = state.doleRunId;
     const code = state.roomCode;
 
     try {
-      await Store.setDoleStage(code, 1);
+      const step1 = await Store.setDoleStage(code, 1);
+      if (!step1 || !step1.ok || runId !== state.doleRunId) return;
+
+      const lockedBid = step1.highestBid;
+      state.doleBidSnapshot = lockedBid;
+
       state.doleTimer = setTimeout(async () => {
-        if (!state.room || state.room.status !== "countdown") return;
-        await Store.setDoleStage(code, 2);
+        if (runId !== state.doleRunId) return;
+        if (!state.room || state.room.status !== "countdown" || (state.room.highestBid ?? null) !== lockedBid) {
+          clearDoleTimer();
+          return;
+        }
+
+        const step2 = await Store.setDoleStage(code, 2, lockedBid);
+        if (!step2 || !step2.ok || runId !== state.doleRunId) {
+          clearDoleTimer();
+          return;
+        }
+
         state.doleTimer = setTimeout(async () => {
-          if (!state.room || state.room.status !== "countdown") return;
-          await Store.setDoleStage(code, 3);
+          if (runId !== state.doleRunId) return;
+          if (!state.room || state.room.status !== "countdown" || (state.room.highestBid ?? null) !== lockedBid) {
+            clearDoleTimer();
+            return;
+          }
+
+          const step3 = await Store.setDoleStage(code, 3, lockedBid);
+          if (!step3 || !step3.ok || runId !== state.doleRunId) {
+            clearDoleTimer();
+            return;
+          }
+
           state.doleTimer = setTimeout(async () => {
-            if (!state.room || state.room.status !== "countdown") return;
+            if (runId !== state.doleRunId) return;
+            if (!state.room || state.room.status !== "countdown" || (state.room.highestBid ?? null) !== lockedBid) {
+              clearDoleTimer();
+              return;
+            }
             state.doleTimer = null;
-            await Store.finalizeAuction(code);
+            await Store.finalizeAuction(code, lockedBid);
+            if (runId === state.doleRunId) {
+              state.doleBidSnapshot = null;
+            }
           }, 3000);
         }, 3000);
       }, 3000);
@@ -1194,15 +1334,32 @@
 
     initAuthUI();
     initAvatarModal();
+    initTransferModal();
     bindEvents();
 
     Store.onAuthStateChanged((user) => {
+      const prevUser = state.user;
       state.user = user;
       if (!user) {
+        state.lastTransferIdSeen = null;
         leaveAuctionRoomLocalOnly();
         showView("auth");
         return;
       }
+
+      // Notifica ao vivo quando o usuário recebe uma transferência de outro jogador
+      if (user.lastTransferId && user.lastTransferId !== state.lastTransferIdSeen) {
+        const isInitialUserLoad = !prevUser || prevUser.uid !== user.uid;
+        state.lastTransferIdSeen = user.lastTransferId;
+        if (!isInitialUserLoad && user.lastTransferFrom && user.lastTransferAmount) {
+          AudioFX.bonus();
+          showToast(
+            `✦ ${user.lastTransferFrom} enviou +${formatCredits(user.lastTransferAmount)} créditos para sua carteira!`,
+            "gold"
+          );
+        }
+      }
+
       syncUserDisplays();
       if (state.currentView === "auth") {
         showView("launch");
