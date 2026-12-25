@@ -306,6 +306,10 @@
 
     $("quiz-progress-text").textContent = `Pergunta ${num} / ${total}`;
     $("quiz-category-badge").textContent = q.category;
+    const diffBadge = $("quiz-difficulty-badge");
+    const isHard = q.difficulty === "Difícil";
+    diffBadge.textContent = isHard ? "★ Difícil" : "Médio-Fácil";
+    diffBadge.classList.toggle("is-hard", isHard);
     const netSign = qState.netCredits > 0 ? "+" : "";
     $("quiz-round-net").textContent = `Rodada: ${netSign}${qState.netCredits} créditos`;
     $("quiz-progress-fill").style.width = `${(num / total) * 100}%`;
@@ -696,31 +700,28 @@
     renderParticipantsDock();
   }
 
+  function setHostSidebarOpen(open) {
+    $("host-sidebar").classList.toggle("mobile-open", open);
+    $("host-sidebar-backdrop").classList.toggle("hidden", !open);
+  }
+
   function renderAuctionStage(room, isHost) {
     // Role badge & host cues
     const roleBadge = $("room-role-badge");
     roleBadge.textContent = isHost ? "Leiloeiro (Host)" : "Participante";
     roleBadge.classList.toggle("is-host", isHost);
     $("dock-host-tip").classList.toggle("hidden", !isHost);
+    $("btn-toggle-host-sidebar").classList.toggle("hidden", !isHost);
 
-    // Round & Status pills
+    // Round & Status pills (in top bar, keeping center stage clean)
     $("stage-round-pill").textContent = `RODADA #${Math.max(1, room.roundNumber || 1)}`;
     const statusMap = {
-      waiting: "Aguardando Lote",
+      waiting: "Aguardando",
       open: "Lances Abertos",
       countdown: "Contagem Final!",
       winner: room.winnerId ? "Arrematado!" : "Sem Lances"
     };
     $("stage-status-pill").textContent = statusMap[room.status] || "Ao Vivo";
-
-    // Optional item title
-    const itemEl = $("stage-item-title");
-    if (room.itemTitle) {
-      itemEl.textContent = `“${room.itemTitle}”`;
-      itemEl.classList.remove("hidden");
-    } else {
-      itemEl.classList.add("hidden");
-    }
 
     // Dole banner + flashing value
     const doleBanner = $("dole-banner");
@@ -749,43 +750,32 @@
       $("winner-name").textContent = room.winnerName || "Vencedor";
     }
 
-    // Center value display
-    const labelEl = $("center-value-label");
+    // Center value display — EXCLUSIVELY the current value
     const numEl = $("center-value-number");
-    const noteEl = $("center-leader-note");
 
     if (room.status === "waiting") {
-      labelEl.textContent = "VALOR INICIAL";
       numEl.textContent = "—";
       centerDisplay.classList.remove("has-bid");
-      noteEl.textContent = isHost
-        ? "Digite o valor inicial abaixo para liberar o leilão"
-        : "Aguardando o leiloeiro definir o valor inicial";
     } else if (room.status === "winner") {
       if (room.winnerId) {
-        labelEl.textContent = "VALOR ARREMATADO";
         numEl.textContent = formatCredits(room.winningValue);
         centerDisplay.classList.add("has-bid");
-        noteEl.textContent = `Vencido por ${room.winnerName}`;
       } else {
-        labelEl.textContent = "RODADA ENCERRADA";
         numEl.textContent = formatCredits(room.initialValue);
         centerDisplay.classList.remove("has-bid");
-        noteEl.textContent = "Nenhum lance foi realizado nesta rodada";
       }
     } else {
       const hasBid = room.highestBid != null;
-      labelEl.textContent = hasBid ? "LANCE VIGENTE" : "VALOR INICIAL";
       numEl.textContent = formatCredits(hasBid ? room.highestBid : room.initialValue);
       centerDisplay.classList.toggle("has-bid", hasBid);
-      noteEl.textContent = hasBid
-        ? `Maior lance por ${room.highestBidderName}`
-        : `Leilão aberto! Dê o primeiro lance a partir de ${formatCredits(room.initialValue)} créditos`;
     }
 
-    // Host vs Bidder Control Panels
-    $("host-controls").classList.toggle("hidden", !isHost);
+    // Left Host Sidebar vs Bottom Bidder Controls
+    $("host-sidebar").classList.toggle("hidden", !isHost);
     $("bidder-controls").classList.toggle("hidden", isHost);
+    if (!isHost) {
+      setHostSidebarOpen(false);
+    }
 
     if (isHost) {
       $("host-setup-panel").classList.toggle("hidden", room.status !== "waiting");
@@ -832,13 +822,13 @@
         }
         bidInput.min = String(minBid);
 
-        $("btn-qbid-min").textContent = `Mín (${minBid})`;
+        $("btn-qbid-min").textContent = `Mín (${formatCredits(minBid)})`;
         $("btn-qbid-min").dataset.val = String(minBid);
-        $("btn-qbid-plus8").textContent = `+8 (${minBid + 8})`;
+        $("btn-qbid-plus8").textContent = `+8 (${formatCredits(minBid + 8)})`;
         $("btn-qbid-plus8").dataset.val = String(minBid + 8);
-        $("btn-qbid-plus15").textContent = `+15 (${minBid + 15})`;
+        $("btn-qbid-plus15").textContent = `+15 (${formatCredits(minBid + 15)})`;
         $("btn-qbid-plus15").dataset.val = String(minBid + 15);
-        $("btn-qbid-plus50").textContent = `+50 (${minBid + 50})`;
+        $("btn-qbid-plus50").textContent = `+50 (${formatCredits(minBid + 50)})`;
         $("btn-qbid-plus50").dataset.val = String(minBid + 50);
       }
     }
@@ -1048,7 +1038,7 @@
     });
     $("btn-bet-plus").addEventListener("click", () => {
       const inp = $("slots-bet-input");
-      const val = Math.max(5, Math.floor((Number(inp.value) || 0) / 5) * 5 + 5);
+      const val = Math.min(999995, Math.max(5, Math.floor((Number(inp.value) || 0) / 5) * 5 + 5));
       inp.value = String(val);
     });
     document.querySelectorAll(".chip-btn[data-bet]").forEach((btn) => {
@@ -1099,20 +1089,31 @@
       }
     });
 
-    // Host Room Controls
+    // Left Host Sidebar (mobile drawer controls)
+    $("btn-toggle-host-sidebar").addEventListener("click", () => {
+      const isOpen = $("host-sidebar").classList.contains("mobile-open");
+      setHostSidebarOpen(!isOpen);
+    });
+    $("btn-close-host-sidebar").addEventListener("click", () => setHostSidebarOpen(false));
+    $("host-sidebar-backdrop").addEventListener("click", () => setHostSidebarOpen(false));
+
+    // Host Room Controls (in Left Sidebar)
     $("btn-release-auction").addEventListener("click", async () => {
       if (!state.roomCode) return;
       const val = Number($("host-initial-value").value);
-      const title = $("host-item-input").value.trim();
       try {
-        await Store.releaseAuction(state.roomCode, val, title);
+        await Store.releaseAuction(state.roomCode, val);
         AudioFX.bid();
+        setHostSidebarOpen(false);
       } catch (err) {
         showToast(err.message || "Informe um valor inicial válido.", "error");
       }
     });
 
-    $("btn-start-dole").addEventListener("click", startDoleCountdown);
+    $("btn-start-dole").addEventListener("click", () => {
+      setHostSidebarOpen(false);
+      startDoleCountdown();
+    });
 
     $("btn-cancel-dole").addEventListener("click", async () => {
       if (!state.roomCode) return;
@@ -1124,20 +1125,18 @@
     $("btn-new-auction").addEventListener("click", async () => {
       if (!state.roomCode) return;
       $("host-initial-value").value = "";
-      $("host-item-input").value = "";
       await Store.prepareNextAuction(state.roomCode).catch((err) => {
         showToast(err.message || "Erro ao preparar novo leilão.", "error");
       });
     });
 
-    ["btn-bonus-all", "btn-bonus-all-live", "btn-bonus-all-post"].forEach((id) => {
-      $(id).addEventListener("click", () => {
-        if (!state.participants.length) {
-          showToast("Ainda não há participantes na sala.", "error");
-          return;
-        }
-        openBonusModal("ALL");
-      });
+    $("btn-bonus-all").addEventListener("click", () => {
+      if (!state.participants.length) {
+        showToast("Ainda não há participantes na sala.", "error");
+        return;
+      }
+      setHostSidebarOpen(false);
+      openBonusModal("ALL");
     });
 
     document.querySelectorAll(".bonus-chip").forEach((btn) => {

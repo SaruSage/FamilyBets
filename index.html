@@ -173,7 +173,7 @@
           <span class="big-btn-num">I</span>
           <span class="big-btn-icon">📜</span>
           <span class="big-btn-title">Quiz</span>
-          <span class="big-btn-desc">20 perguntas sorteadas (Geral &amp; Bíblico)<br /><strong>+50</strong> acerto · <strong>−5</strong> erro</span>
+          <span class="big-btn-desc">20 perguntas sorteadas de 330 (Geral &amp; Bíblico)<br /><strong>+50</strong> acerto · <strong>−5</strong> erro</span>
         </button>
 
         <button id="btn-start-slots" class="big-noir-btn big-noir-btn-gold" type="button">
@@ -205,6 +205,7 @@
         <div class="quiz-meta-bar">
           <span id="quiz-progress-text" class="quiz-badge">Pergunta 1 / 20</span>
           <span id="quiz-category-badge" class="quiz-badge quiz-badge-cat">Conhecimento Geral</span>
+          <span id="quiz-difficulty-badge" class="quiz-badge quiz-badge-diff">Médio-Fácil</span>
           <span id="quiz-round-net" class="quiz-badge quiz-badge-net">Saldo da rodada: 0</span>
         </div>
 
@@ -265,15 +266,15 @@
           <label for="slots-bet-input">Valor da Aposta (múltiplo de 5)</label>
           <div class="bet-stepper">
             <button id="btn-bet-minus" class="btn btn-outline" type="button">−5</button>
-            <input id="slots-bet-input" type="number" step="5" min="5" value="10" inputmode="numeric" />
+            <input id="slots-bet-input" type="number" step="5" min="5" max="999995" value="10" inputmode="numeric" />
             <button id="btn-bet-plus" class="btn btn-outline" type="button">+5</button>
           </div>
           <div class="quick-chips">
             <button class="chip-btn" data-bet="5" type="button">5</button>
-            <button class="chip-btn" data-bet="10" type="button">10</button>
             <button class="chip-btn" data-bet="25" type="button">25</button>
-            <button class="chip-btn" data-bet="50" type="button">50</button>
             <button class="chip-btn" data-bet="100" type="button">100</button>
+            <button class="chip-btn" data-bet="500" type="button">500</button>
+            <button class="chip-btn" data-bet="1000" type="button">1.000</button>
           </div>
         </div>
 
@@ -342,12 +343,17 @@
     <header class="room-topbar">
       <div class="room-code-group">
         <button id="btn-leave-room" class="btn-ghost-sm" type="button">← Sair</button>
+        <button id="btn-toggle-host-sidebar" class="btn-ghost-sm host-sidebar-toggle hidden" type="button" aria-label="Abrir menu do leiloeiro">
+          ☰ Menu
+        </button>
         <button id="btn-copy-code" class="room-code-pill" type="button" title="Clique para copiar o código da sala">
           <span class="live-dot"></span>
           <span class="room-code-label">SALA</span>
           <strong id="room-code-display">------</strong>
           <span class="copy-hint">📋</span>
         </button>
+        <span id="stage-round-pill" class="stage-pill">RODADA #1</span>
+        <span id="stage-status-pill" class="stage-pill stage-pill-status">Aguardando</span>
       </div>
 
       <div class="room-meta-right">
@@ -356,103 +362,98 @@
       </div>
     </header>
 
-    <!-- Center Auction Stage -->
-    <section class="auction-stage" id="auction-stage">
-      <div class="stage-spotlight" aria-hidden="true"></div>
+    <!-- Middle Area: Left Host Sidebar + Clean Center Stage -->
+    <div class="auction-workspace">
+      <div id="host-sidebar-backdrop" class="host-sidebar-backdrop hidden"></div>
 
-      <!-- Optional Item Title & Round Indicator -->
-      <div class="stage-top-meta">
-        <span id="stage-round-pill" class="stage-pill">RODADA #1</span>
-        <span id="stage-status-pill" class="stage-pill stage-pill-status">Aguardando Lote</span>
+      <!-- LEFT SIDEBAR MENU (Host Controls: Initial Value, Dolê, Bonus) -->
+      <aside id="host-sidebar" class="host-sidebar hidden" aria-label="Menu lateral do leiloeiro">
+        <div class="host-sidebar-header">
+          <span class="host-sidebar-title">LEILOEIRO</span>
+          <button id="btn-close-host-sidebar" class="modal-close host-sidebar-close" type="button" aria-label="Fechar menu">✕</button>
+        </div>
+
+        <div class="host-sidebar-body">
+          <!-- Setup / Initial Value -->
+          <div id="host-setup-panel" class="sidebar-section">
+            <label for="host-initial-value">Valor Inicial (créditos)</label>
+            <input id="host-initial-value" type="number" min="1" max="999999" step="1" placeholder="Ex: 50" inputmode="numeric" />
+            <button id="btn-release-auction" class="btn btn-gold btn-full" type="button">Liberar Leilão</button>
+          </div>
+
+          <!-- Active Auction: Dolê Countdown -->
+          <div id="host-live-panel" class="sidebar-section hidden">
+            <div class="sidebar-section-label">CONTAGEM FINAL</div>
+            <button id="btn-start-dole" class="btn btn-crimson btn-full" type="button">🔨 Dolê 1, 2, 3</button>
+            <button id="btn-cancel-dole" class="btn btn-outline btn-full hidden" type="button">Cancelar Dolê</button>
+          </div>
+
+          <!-- Post-Winner: New Auction -->
+          <div id="host-post-panel" class="sidebar-section hidden">
+            <div class="sidebar-section-label">NOVA RODADA</div>
+            <button id="btn-new-auction" class="btn btn-gold btn-full" type="button">✦ Novo Leilão</button>
+          </div>
+
+          <div class="deco-divider"><span>◆</span></div>
+
+          <!-- Bonus Section (Always available in Left Sidebar) -->
+          <div class="sidebar-section">
+            <div class="sidebar-section-label">CRÉDITOS BÔNUS</div>
+            <button id="btn-bonus-all" class="btn btn-outline btn-full" type="button">🎁 Bônus p/ Todos</button>
+            <p class="sidebar-hint">Para bônus individual, clique no avatar do participante na barra inferior.</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Auction Stage (EXCLUSIVELY current value + Dole flash / Winner reveal) -->
+      <section class="auction-stage" id="auction-stage">
+        <div class="stage-spotlight" aria-hidden="true"></div>
+
+        <!-- Dole Countdown Banner (only while counting) -->
+        <div id="dole-banner" class="dole-banner hidden" aria-live="assertive">
+          <span id="dole-text">DOLÊ UMA...</span>
+        </div>
+
+        <!-- Winner Reveal Spotlight (rises & grows ABOVE the value after Dolê 3) -->
+        <div id="winner-reveal" class="winner-reveal" aria-live="polite">
+          <div class="winner-crown">✦ ARREMATADO ✦</div>
+          <div class="winner-avatar-frame">
+            <img id="winner-avatar-img" src="" alt="Vencedor do leilão" />
+          </div>
+          <div id="winner-name" class="winner-name">---</div>
+        </div>
+
+        <!-- Center Active Value (EXCLUSIVELY the value at center of screen) -->
+        <div id="center-value-wrap" class="center-value-wrap">
+          <div id="center-value-display" class="center-value-display">
+            <span class="center-coin">◈</span>
+            <span id="center-value-number">—</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- PARTICIPANT BIDDING BAR (docked cleanly above avatars, outside center stage) -->
+    <div id="bidder-controls" class="bidder-dock-bar hidden">
+      <div id="bidder-waiting-msg" class="bidder-waiting-msg">
+        Aguardando o leiloeiro liberar a rodada...
       </div>
-
-      <h2 id="stage-item-title" class="stage-item-title hidden"></h2>
-
-      <!-- Dole Countdown Banner -->
-      <div id="dole-banner" class="dole-banner hidden" aria-live="assertive">
-        <span id="dole-text">DOLÊ UMA...</span>
-      </div>
-
-      <!-- Winner Reveal Spotlight (rises & grows ABOVE the value) -->
-      <div id="winner-reveal" class="winner-reveal" aria-live="polite">
-        <div class="winner-crown">✦ ARREMATADO ✦</div>
-        <div class="winner-avatar-frame">
-          <img id="winner-avatar-img" src="" alt="Vencedor do leilão" />
+      <div id="bidder-active-panel" class="bidder-active-panel hidden">
+        <div class="bid-min-info">
+          Lance mínimo: <strong id="bid-min-display">0</strong> créditos
         </div>
-        <div id="winner-name" class="winner-name">---</div>
-      </div>
-
-      <!-- Center Active Value (slides DOWN when winner appears, flashes during Dole) -->
-      <div id="center-value-wrap" class="center-value-wrap">
-        <div id="center-value-label" class="center-value-label">VALOR INICIAL</div>
-        <div id="center-value-display" class="center-value-display">
-          <span class="center-coin">◈</span>
-          <span id="center-value-number">—</span>
+        <div class="bid-input-row">
+          <input id="bid-amount-input" type="number" min="1" max="999999" inputmode="numeric" placeholder="Seu lance" />
+          <button id="btn-submit-bid" class="btn btn-gold" type="button">Dar Lance</button>
         </div>
-        <div id="center-leader-note" class="center-leader-note">Aguardando o leiloeiro definir o valor inicial</div>
-      </div>
-
-      <!-- HOST CONTROLS (mobile-friendly & compact) -->
-      <div id="host-controls" class="host-controls hidden">
-        <!-- Setup / New Auction Panel -->
-        <div id="host-setup-panel" class="host-panel">
-          <div class="host-inputs-row">
-            <div class="host-input-col">
-              <label for="host-initial-value">Valor Inicial (créditos)</label>
-              <input id="host-initial-value" type="number" min="1" step="1" placeholder="Ex: 50" inputmode="numeric" />
-            </div>
-            <div class="host-input-col host-input-title">
-              <label for="host-item-input">Item do Lote (opcional)</label>
-              <input id="host-item-input" type="text" maxlength="40" placeholder="Ex: Relógio de Bolso 1934" />
-            </div>
-          </div>
-          <div class="host-btn-row">
-            <button id="btn-release-auction" class="btn btn-gold btn-lg" type="button">Liberar Leilão</button>
-            <button id="btn-bonus-all" class="btn btn-outline" type="button">🎁 Bônus p/ Todos</button>
-          </div>
-        </div>
-
-        <!-- Active Auction Host Actions -->
-        <div id="host-live-panel" class="host-panel hidden">
-          <div class="host-btn-row">
-            <button id="btn-start-dole" class="btn btn-crimson btn-lg" type="button">🔨 Dolê Uma, Duas, Três</button>
-            <button id="btn-cancel-dole" class="btn btn-outline hidden" type="button">Cancelar Contagem</button>
-            <button id="btn-bonus-all-live" class="btn btn-outline" type="button">🎁 Bônus p/ Todos</button>
-          </div>
-          <p class="host-hint">Toque na foto de qualquer participante abaixo para conceder bônus individual.</p>
-        </div>
-
-        <!-- Post-Winner Host Actions -->
-        <div id="host-post-panel" class="host-panel hidden">
-          <div class="host-btn-row">
-            <button id="btn-new-auction" class="btn btn-gold btn-lg" type="button">✦ Preparar Novo Leilão</button>
-            <button id="btn-bonus-all-post" class="btn btn-outline" type="button">🎁 Bônus p/ Todos</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- PARTICIPANT BIDDING CONTROLS -->
-      <div id="bidder-controls" class="bidder-controls hidden">
-        <div id="bidder-waiting-msg" class="bidder-waiting-msg">
-          Aguardando o leiloeiro liberar a rodada...
-        </div>
-        <div id="bidder-active-panel" class="bidder-active-panel hidden">
-          <div class="bid-min-info">
-            Lance mínimo: <strong id="bid-min-display">0</strong> créditos
-          </div>
-          <div class="bid-input-row">
-            <input id="bid-amount-input" type="number" inputmode="numeric" placeholder="Seu lance" />
-            <button id="btn-submit-bid" class="btn btn-gold" type="button">Dar Lance</button>
-          </div>
-          <div class="quick-bid-row">
-            <button id="btn-qbid-min" class="chip-btn" type="button">Mínimo</button>
-            <button id="btn-qbid-plus8" class="chip-btn" type="button">+8</button>
-            <button id="btn-qbid-plus15" class="chip-btn" type="button">+15</button>
-            <button id="btn-qbid-plus50" class="chip-btn" type="button">+50</button>
-          </div>
+        <div class="quick-bid-row">
+          <button id="btn-qbid-min" class="chip-btn" type="button">Mínimo</button>
+          <button id="btn-qbid-plus8" class="chip-btn" type="button">+8</button>
+          <button id="btn-qbid-plus15" class="chip-btn" type="button">+15</button>
+          <button id="btn-qbid-plus50" class="chip-btn" type="button">+50</button>
         </div>
       </div>
-    </section>
+    </div>
 
     <!-- Bottom Participants Dock -->
     <footer class="participants-dock" aria-label="Participantes da sala">
@@ -536,15 +537,15 @@
 
       <div class="form-group">
         <label for="bonus-amount-input">Quantidade de Créditos</label>
-        <input id="bonus-amount-input" type="number" min="1" step="5" value="25" inputmode="numeric" />
+        <input id="bonus-amount-input" type="number" min="1" max="999999" step="5" value="25" inputmode="numeric" />
       </div>
 
       <div class="quick-chips">
-        <button class="chip-btn bonus-chip" data-bonus="10" type="button">+10</button>
-        <button class="chip-btn bonus-chip" data-bonus="25" type="button">+25</button>
         <button class="chip-btn bonus-chip" data-bonus="50" type="button">+50</button>
         <button class="chip-btn bonus-chip" data-bonus="100" type="button">+100</button>
-        <button class="chip-btn bonus-chip" data-bonus="250" type="button">+250</button>
+        <button class="chip-btn bonus-chip" data-bonus="500" type="button">+500</button>
+        <button class="chip-btn bonus-chip" data-bonus="1000" type="button">+1.000</button>
+        <button class="chip-btn bonus-chip" data-bonus="5000" type="button">+5.000</button>
       </div>
 
       <div class="modal-footer-btns">
@@ -563,6 +564,8 @@
   <script src="js/firebase-config.js"></script>
   <script src="js/avatars.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/quiz-biblical.js"></script>
+  <script src="js/quiz-general.js"></script>
   <script src="js/quiz-data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/app.js"></script>

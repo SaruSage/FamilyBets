@@ -5,7 +5,12 @@
  */
 (function () {
   const INITIAL_CREDITS = 50;
+  const MAX_CREDITS = 999999;
   const MIN_BID_INCREMENT = 8;
+
+  function clampCredits(val) {
+    return Math.min(MAX_CREDITS, Math.max(0, Math.round(Number(val) || 0)));
+  }
 
   function isFirebaseConfigured() {
     const cfg = window.FIREBASE_CONFIG;
@@ -83,6 +88,7 @@
     return {
       mode: "firebase",
       MIN_BID_INCREMENT,
+      MAX_CREDITS,
 
       onAuthStateChanged(callback) {
         return auth.onAuthStateChanged(async (fbUser) => {
@@ -198,7 +204,7 @@
         return db.runTransaction(async (tx) => {
           const snap = await tx.get(userRef);
           const current = snap.exists ? Number(snap.data().credits || 0) : 0;
-          const next = Math.max(0, Math.round(current + delta));
+          const next = clampCredits(current + delta);
           tx.update(userRef, {
             credits: next,
             updatedAt: FieldValue.serverTimestamp()
@@ -315,10 +321,10 @@
         };
       },
 
-      async releaseAuction(code, initialValue, itemTitle) {
+      async releaseAuction(code, initialValue) {
         const val = Math.round(Number(initialValue));
-        if (!Number.isFinite(val) || val < 1) {
-          throw new Error("Digite um valor inicial válido (mínimo 1 crédito).");
+        if (!Number.isFinite(val) || val < 1 || val > MAX_CREDITS) {
+          throw new Error(`Digite um valor inicial válido (entre 1 e ${MAX_CREDITS.toLocaleString("pt-BR")} créditos).`);
         }
         const roomRef = db.collection("rooms").doc(code);
         const snap = await roomRef.get();
@@ -330,7 +336,6 @@
         batch.update(roomRef, {
           status: "open",
           roundNumber: nextRound,
-          itemTitle: String(itemTitle || "").trim(),
           initialValue: val,
           currentValue: val,
           highestBid: null,
@@ -517,8 +522,8 @@
 
       async grantBonus(code, targetUidOrAll, rawAmount) {
         const amount = Math.round(Number(rawAmount));
-        if (!Number.isFinite(amount) || amount <= 0) {
-          throw new Error("Informe um valor de bônus positivo.");
+        if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_CREDITS) {
+          throw new Error(`Informe um valor de bônus entre 1 e ${MAX_CREDITS.toLocaleString("pt-BR")} créditos.`);
         }
         const roomRef = db.collection("rooms").doc(code);
         const partsSnap = await roomRef.collection("participants").get();
@@ -537,18 +542,27 @@
           throw new Error("Participante não encontrado na sala.");
         }
 
+        const userSnaps = await Promise.all(
+          targets.map((t) => db.collection("users").doc(t.data.uid).get())
+        );
+
         const batch = db.batch();
-        for (const t of targets) {
+        targets.forEach((t, idx) => {
           const userRef = db.collection("users").doc(t.data.uid);
+          const currCredits = userSnaps[idx].exists
+            ? Number(userSnaps[idx].data().credits || 0)
+            : Number(t.data.credits || 0);
+          const nextCredits = clampCredits(currCredits + amount);
+
           batch.update(userRef, {
-            credits: FieldValue.increment(amount),
+            credits: nextCredits,
             lastRoomActionCode: code,
             updatedAt: FieldValue.serverTimestamp()
           });
           batch.update(t.ref, {
-            credits: FieldValue.increment(amount)
+            credits: nextCredits
           });
-        }
+        });
 
         const targetName =
           targetUidOrAll === "ALL" ? "todos os participantes" : targets[0].data.firstName;
@@ -663,6 +677,7 @@
     return {
       mode: "demo",
       MIN_BID_INCREMENT,
+      MAX_CREDITS,
 
       onAuthStateChanged(callback) {
         authListeners.add(callback);
@@ -742,7 +757,7 @@
         if (!uid) throw new Error("Usuário não autenticado.");
         const users = getUsers();
         if (!users[uid]) throw new Error("Usuário não encontrado.");
-        const next = Math.max(0, Math.round(Number(users[uid].credits || 0) + delta));
+        const next = clampCredits(Number(users[uid].credits || 0) + delta);
         users[uid].credits = next;
         saveUsers(users);
         emitAllUpdates();
@@ -843,10 +858,10 @@
         };
       },
 
-      async releaseAuction(code, initialValue, itemTitle) {
+      async releaseAuction(code, initialValue) {
         const val = Math.round(Number(initialValue));
-        if (!Number.isFinite(val) || val < 1) {
-          throw new Error("Digite um valor inicial válido (mínimo 1 crédito).");
+        if (!Number.isFinite(val) || val < 1 || val > MAX_CREDITS) {
+          throw new Error(`Digite um valor inicial válido (entre 1 e ${MAX_CREDITS.toLocaleString("pt-BR")} créditos).`);
         }
         const rooms = getRooms();
         const room = rooms[code];
@@ -856,7 +871,6 @@
         Object.assign(room, {
           status: "open",
           roundNumber: nextRound,
-          itemTitle: String(itemTitle || "").trim(),
           initialValue: val,
           currentValue: val,
           highestBid: null,
@@ -1023,8 +1037,8 @@
 
       async grantBonus(code, targetUidOrAll, rawAmount) {
         const amount = Math.round(Number(rawAmount));
-        if (!Number.isFinite(amount) || amount <= 0) {
-          throw new Error("Informe um valor de bônus positivo.");
+        if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_CREDITS) {
+          throw new Error(`Informe um valor de bônus entre 1 e ${MAX_CREDITS.toLocaleString("pt-BR")} créditos.`);
         }
         const rooms = getRooms();
         const room = rooms[code];
@@ -1041,10 +1055,14 @@
 
         const users = getUsers();
         targets.forEach((p) => {
+          const curr = users[p.uid]
+            ? Number(users[p.uid].credits || 0)
+            : Number(p.credits || 0);
+          const next = clampCredits(curr + amount);
           if (users[p.uid]) {
-            users[p.uid].credits = Number(users[p.uid].credits || 0) + amount;
+            users[p.uid].credits = next;
           }
-          p.credits = Number(p.credits || 0) + amount;
+          p.credits = next;
         });
         saveUsers(users);
 

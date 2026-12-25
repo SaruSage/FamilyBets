@@ -779,6 +779,17 @@ label {
   border-color: var(--border-strong);
 }
 
+.quiz-badge-diff {
+  color: var(--parchment);
+  border-color: var(--border-subtle);
+}
+
+.quiz-badge-diff.is-hard {
+  color: #ffb8bc;
+  border-color: var(--crimson-bright);
+  background: rgba(143, 29, 36, 0.28);
+}
+
 .quiz-badge-net {
   color: var(--ivory);
 }
@@ -1194,7 +1205,82 @@ label {
   background: rgba(212, 175, 55, 0.2);
 }
 
-/* Center Stage */
+/* Auction Workspace: Left Host Sidebar + Minimalist Center Stage */
+.auction-workspace {
+  flex: 1;
+  display: flex;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.host-sidebar-toggle {
+  display: none;
+}
+
+.host-sidebar-backdrop {
+  display: none;
+}
+
+.host-sidebar {
+  width: 256px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, rgba(16, 14, 11, 0.96) 0%, rgba(10, 9, 7, 0.98) 100%);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px;
+  z-index: 30;
+  box-shadow: 8px 0 30px rgba(0, 0, 0, 0.55);
+}
+
+.host-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.host-sidebar-title {
+  font-family: var(--font-deco);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--gold-bright);
+}
+
+.host-sidebar-close {
+  display: none;
+}
+
+.host-sidebar-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar-section-label {
+  font-family: var(--font-deco);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  color: var(--smoke);
+}
+
+.sidebar-hint {
+  font-size: 0.76rem;
+  color: var(--smoke);
+  line-height: 1.4;
+}
+
+/* Center Stage (EXCLUSIVELY the active auction value) */
 .auction-stage {
   flex: 1;
   position: relative;
@@ -1202,36 +1288,28 @@ label {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px 16px 18px;
+  padding: 24px 16px;
   text-align: center;
   overflow: hidden;
 }
 
 .stage-spotlight {
   position: absolute;
-  top: -80px;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   width: min(680px, 110vw);
   height: 520px;
-  background: radial-gradient(ellipse at center, rgba(212, 175, 55, 0.16) 0%, rgba(212, 175, 55, 0.04) 45%, transparent 72%);
+  background: radial-gradient(ellipse at center, rgba(212, 175, 55, 0.17) 0%, rgba(212, 175, 55, 0.04) 45%, transparent 72%);
   pointer-events: none;
   z-index: 0;
 }
 
-.stage-top-meta {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
 .stage-pill {
   font-family: var(--font-deco);
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
-  padding: 4px 12px;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   color: var(--parchment);
@@ -1243,21 +1321,11 @@ label {
   border-color: var(--border-strong);
 }
 
-.stage-item-title {
-  position: relative;
-  z-index: 2;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: clamp(1.25rem, 3.2vw, 1.7rem);
-  color: var(--parchment);
-  margin-bottom: 8px;
-}
-
 /* Dole Banner */
 .dole-banner {
   position: relative;
   z-index: 3;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
   padding: 8px 26px;
   border: 1px solid var(--crimson-bright);
   background: linear-gradient(90deg, rgba(143, 29, 36, 0.2), rgba(184, 41, 51, 0.55), rgba(143, 29, 36, 0.2));
@@ -1352,44 +1420,29 @@ label {
   transform: translateY(18px) scale(0.84);
 }
 
-.center-value-label {
-  font-family: var(--font-deco);
-  font-size: 0.78rem;
-  letter-spacing: 0.26em;
-  color: var(--parchment);
-  margin-bottom: 4px;
-}
-
 .center-value-display {
   font-family: var(--font-display);
-  font-size: clamp(3.6rem, 11vw, 6.2rem);
+  font-size: clamp(3.2rem, 11vw, 7.2rem);
   font-weight: 900;
   line-height: 1;
   color: var(--ivory);
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  gap: 10px;
-  text-shadow: 0 6px 32px rgba(0, 0, 0, 0.9), 0 0 28px rgba(212, 175, 55, 0.25);
+  gap: 12px;
+  white-space: nowrap;
+  text-shadow: 0 8px 36px rgba(0, 0, 0, 0.92), 0 0 32px rgba(212, 175, 55, 0.28);
   transition: color 0.35s ease, text-shadow 0.35s ease;
 }
 
 .center-value-display.has-bid {
   color: var(--gold-bright);
-  text-shadow: 0 6px 32px rgba(0, 0, 0, 0.9), 0 0 38px rgba(247, 217, 116, 0.45);
+  text-shadow: 0 8px 36px rgba(0, 0, 0, 0.92), 0 0 44px rgba(247, 217, 116, 0.5);
 }
 
 .center-coin {
-  font-size: 0.5em;
+  font-size: 0.48em;
   color: var(--gold);
-}
-
-.center-leader-note {
-  margin-top: 8px;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 1.08rem;
-  color: var(--parchment);
 }
 
 /* Flashing animation during each 3-second Dole count */
@@ -1412,66 +1465,39 @@ label {
   }
 }
 
-/* Host Controls */
-.host-controls, .bidder-controls {
+/* Participant Bidding Bar (docked above bottom avatars, keeping center pure) */
+.bidder-dock-bar {
   position: relative;
-  z-index: 4;
+  z-index: 21;
   width: 100%;
-  max-width: 560px;
-  margin-top: 16px;
-}
-
-.host-panel {
-  background: rgba(18, 16, 13, 0.9);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
-}
-
-.host-inputs-row {
-  display: grid;
-  grid-template-columns: 1fr 1.35fr;
-  gap: 10px;
-  margin-bottom: 12px;
-  text-align: left;
-}
-
-.host-btn-row {
+  padding: 10px 16px;
+  background: rgba(14, 12, 10, 0.92);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
   justify-content: center;
 }
 
-.host-btn-row .btn {
-  flex: 1 1 180px;
-}
-
-.host-hint {
-  margin-top: 10px;
-  font-size: 0.78rem;
-  color: var(--smoke);
-}
-
-/* Participant Bidding Panel */
 .bidder-waiting-msg {
-  padding: 13px 18px;
+  padding: 8px 18px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--border-subtle);
   background: rgba(15, 13, 10, 0.75);
   color: var(--parchment);
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
+  text-align: center;
 }
 
 .bidder-active-panel {
-  background: rgba(18, 16, 13, 0.92);
+  width: 100%;
+  max-width: 560px;
+  background: rgba(18, 16, 13, 0.95);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7);
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  text-align: center;
 }
 
 .bid-min-info {
@@ -1872,10 +1898,48 @@ label {
 /* ==========================================================================
    RESPONSIVE (MOBILE FIRST FRIENDLY)
    ========================================================================== */
+@media (max-width: 780px) {
+  .host-sidebar-toggle:not(.hidden) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: var(--gold);
+    color: var(--gold-bright);
+  }
+
+  .host-sidebar-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .host-sidebar-backdrop:not(.hidden) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 4, 3, 0.72);
+    z-index: 45;
+  }
+
+  .host-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 84vw);
+    z-index: 50;
+    transform: translateX(-105%);
+    transition: transform 0.28s ease;
+  }
+
+  .host-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+}
+
 @media (max-width: 680px) {
   .launch-cta-grid,
-  .auction-hub-grid,
-  .host-inputs-row {
+  .auction-hub-grid {
     grid-template-columns: 1fr;
   }
 

@@ -30,8 +30,8 @@ service cloud.firestore {
         && request.resource.data.credits >= 0
         && request.resource.data.credits <= 50;
 
-      // 1) Próprio usuário atualizando avatar ou créditos (Quiz / Caça-Níqueis)
-      // 2) Anfitrião de uma sala ativa concedendo bônus ou debitando lote vencido
+      // 1) Próprio usuário atualizando avatar ou créditos (Quiz / Caça-Níqueis — até 999.999 créditos)
+      // 2) Anfitrião de uma sala ativa concedendo bônus ou debitando lote vencido (até 999.999 créditos)
       allow update: if isSignedIn() && (
         (
           request.auth.uid == userId
@@ -40,6 +40,7 @@ service cloud.firestore {
           && request.resource.data.birthday == resource.data.birthday
           && request.resource.data.credits is number
           && request.resource.data.credits >= 0
+          && request.resource.data.credits <= 999999
         )
         ||
         (
@@ -47,6 +48,7 @@ service cloud.firestore {
             .hasOnly(['credits', 'lastRoomActionCode', 'updatedAt'])
           && request.resource.data.credits is number
           && request.resource.data.credits >= 0
+          && request.resource.data.credits <= 999999
           && isRoomHost(request.resource.data.lastRoomActionCode)
         )
       );
@@ -89,6 +91,7 @@ service cloud.firestore {
           && request.resource.data.countdownStage == 0
           && request.resource.data.highestBidderId == request.auth.uid
           && request.resource.data.highestBid is number
+          && request.resource.data.highestBid <= 999999
           && request.resource.data.currentValue == request.resource.data.highestBid
           && (
             (resource.data.highestBid == null
