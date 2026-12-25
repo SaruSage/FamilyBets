@@ -1,0 +1,125 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isRoomHost(roomCode) {
+      return isSignedIn()
+        && roomCode is string
+        && exists(/databases/$(database)/documents/rooms/$(roomCode))
+        && get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // USUÁRIOS (perfis, fotos/avatares e saldo de créditos)
+    // =========================================================================
+    match /users/{userId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.firstName is string
+        && request.resource.data.firstName.size() >= 2
+        && request.resource.data.birthday is string
+        && request.resource.data.credits is number
+        && request.resource.data.credits >= 0
+        && request.resource.data.credits <= 50;
+
+      // 1) Próprio usuário atualizando avatar ou créditos (Quiz / Caça-Níqueis)
+      // 2) Anfitrião de uma sala ativa concedendo bônus ou debitando lote vencido
+      allow update: if isSignedIn() && (
+        (
+          request.auth.uid == userId
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.firstName == resource.data.firstName
+          && request.resource.data.birthday == resource.data.birthday
+          && request.resource.data.credits is number
+          && request.resource.data.credits >= 0
+        )
+        ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['credits', 'lastRoomActionCode', 'updatedAt'])
+          && request.resource.data.credits is number
+          && request.resource.data.credits >= 0
+          && isRoomHost(request.resource.data.lastRoomActionCode)
+        )
+      );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // SALAS DE LEILÃO
+    // =========================================================================
+    match /rooms/{roomCode} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.code == roomCode;
+
+      allow update: if isSignedIn() && (
+        // Anfitrião controla valor inicial, liberação, contagem Dolê, encerramento e bônus
+        (
+          resource.data.hostId == request.auth.uid
+          && request.resource.data.hostId == resource.data.hostId
+        )
+        ||
+        // Participante dando lance válido (igual/maior ao inicial ou >= lance anterior + 8)
+        (
+          request.auth.uid != resource.data.hostId
+          && resource.data.status in ['open', 'countdown']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'countdownStage',
+            'currentValue',
+            'highestBid',
+            'highestBidderId',
+            'highestBidderName',
+            'highestBidderAvatar',
+            'updatedAt'
+          ])
+          && request.resource.data.status == 'open'
+          && request.resource.data.countdownStage == 0
+          && request.resource.data.highestBidderId == request.auth.uid
+          && request.resource.data.highestBid is number
+          && request.resource.data.currentValue == request.resource.data.highestBid
+          && (
+            (resource.data.highestBid == null
+              && request.resource.data.highestBid >= resource.data.initialValue)
+            ||
+            (resource.data.highestBid != null
+              && request.resource.data.highestBid >= resource.data.highestBid + 8)
+          )
+        )
+      );
+
+      allow delete: if isSignedIn() && resource.data.hostId == request.auth.uid;
+
+      // =======================================================================
+      // PARTICIPANTES DA SALA (avatares inferiores e lances da rodada atual)
+      // =======================================================================
+      match /participants/{participantId} {
+        allow read: if isSignedIn();
+
+        allow create, update: if isSignedIn() && (
+          (request.auth.uid == participantId
+            && request.resource.data.uid == participantId)
+          ||
+          isRoomHost(roomCode)
+        );
+
+        allow delete: if isSignedIn() && (
+          request.auth.uid == participantId
+          || isRoomHost(roomCode)
+        );
+      }
+    }
+  }
+}

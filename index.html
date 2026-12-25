@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Maison Noir — Casa de Leilões 1930</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,800;0,900;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Film Noir Atmosphere Layers -->
+  <div class="noir-grain" aria-hidden="true"></div>
+  <div class="noir-vignette" aria-hidden="true"></div>
+
+  <!-- Demo Mode Notice Banner -->
+  <div id="demo-banner" class="demo-banner hidden">
+    <span>MODO DEMONSTRAÇÃO LOCAL</span>
+    <span class="demo-sep">◆</span>
+    <span>Configure <code>js/firebase-config.js</code> para sincronização online via Firebase</span>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- =========================================================
+       VIEW 1: LOGIN / CADASTRO
+  ========================================================= -->
+  <main id="view-auth" class="view view-centered">
+    <div class="noir-card auth-card art-deco-frame">
+      <div class="deco-corner tl"></div>
+      <div class="deco-corner tr"></div>
+      <div class="deco-corner bl"></div>
+      <div class="deco-corner br"></div>
+
+      <header class="brand-header">
+        <div class="brand-emblem">✦ EST. 1932 ✦</div>
+        <h1 class="brand-title">MAISON NOIR</h1>
+        <p class="brand-subtitle">Salão Privado de Leilões &amp; Jogos</p>
+        <div class="deco-divider"><span>◆</span></div>
+      </header>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" role="tab" aria-selected="true" type="button">Entrar</button>
+        <button id="tab-register" class="auth-tab" role="tab" aria-selected="false" type="button">Criar Conta</button>
+      </div>
+
+      <form id="auth-form" class="noir-form" autocomplete="off">
+        <div class="form-group">
+          <label for="auth-name">Primeiro Nome</label>
+          <input id="auth-name" type="text" placeholder="Ex: Clarice" maxlength="24" required autocomplete="given-name" />
+        </div>
+
+        <div class="form-group">
+          <label>Dia de Aniversário</label>
+          <div class="birthday-row">
+            <select id="auth-bday-day" required aria-label="Dia do aniversário">
+              <option value="">Dia</option>
+            </select>
+            <select id="auth-bday-month" required aria-label="Mês do aniversário">
+              <option value="">Mês</option>
+              <option value="01">Janeiro</option>
+              <option value="02">Fevereiro</option>
+              <option value="03">Março</option>
+              <option value="04">Abril</option>
+              <option value="05">Maio</option>
+              <option value="06">Junho</option>
+              <option value="07">Julho</option>
+              <option value="08">Agosto</option>
+              <option value="09">Setembro</option>
+              <option value="10">Outubro</option>
+              <option value="11">Novembro</option>
+              <option value="12">Dezembro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="auth-pin">Senha de 6 Dígitos</label>
+          <div class="pin-input-wrap">
+            <input id="auth-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" required />
+            <button id="toggle-pin-vis" type="button" class="icon-btn" title="Mostrar ou ocultar senha" aria-label="Mostrar senha">👁</button>
+          </div>
+          <small class="field-hint">Exatamente 6 números (ex: 193045)</small>
+        </div>
+
+        <div id="auth-error" class="form-error hidden" role="alert"></div>
+
+        <button id="auth-submit-btn" type="submit" class="btn btn-gold btn-full btn-lg">
+          <span class="btn-label">Entrar no Salão</span>
+        </button>
+      </form>
+
+      <p id="auth-footer-note" class="auth-note">
+        Primeira vez no salão? Clique em <strong>Criar Conta</strong> acima para receber <strong>50 créditos</strong> iniciais.
+      </p>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 2: LAUNCH / TELA INICIAL
+  ========================================================= -->
+  <main id="view-launch" class="view hidden">
+    <div class="top-bar">
+      <div class="top-brand">MAISON NOIR</div>
+      <div class="top-actions">
+        <button id="btn-sound-toggle" class="btn-ghost-sm" type="button" title="Som ambiente / efeitos">🔊 Som</button>
+        <button id="btn-logout" class="btn-ghost-sm" type="button">Sair</button>
+      </div>
+    </div>
+
+    <div class="launch-container">
+      <section class="profile-hero art-deco-frame">
+        <div class="deco-corner tl"></div>
+        <div class="deco-corner tr"></div>
+        <div class="deco-corner bl"></div>
+        <div class="deco-corner br"></div>
+
+        <button id="launch-avatar-btn" class="avatar-ring-btn" type="button" title="Clique para alterar sua foto de perfil">
+          <img id="launch-avatar-img" src="" alt="Foto de perfil" class="avatar-hero-img" />
+          <span class="avatar-edit-badge">✎ Editar</span>
+        </button>
+
+        <h2 id="launch-user-name" class="profile-name">Convidado</h2>
+        <div id="launch-user-bday" class="profile-meta">Aniversário: --/--</div>
+
+        <div class="credits-plaque" aria-label="Saldo de créditos (somente leitura)">
+          <span class="credits-plaque-label">SALDO DE CRÉDITOS</span>
+          <div class="credits-plaque-value">
+            <span class="coin-glyph">◈</span>
+            <span id="launch-credits">0</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="launch-cta-grid">
+        <button id="btn-goto-games" class="big-noir-btn" type="button">
+          <span class="big-btn-num">I</span>
+          <span class="big-btn-icon">♠</span>
+          <span class="big-btn-title">Jogos para Receber</span>
+          <span class="big-btn-desc">Acumule créditos no Quiz e no Caça-Níqueis</span>
+        </button>
+
+        <button id="btn-goto-auction-hub" class="big-noir-btn big-noir-btn-gold" type="button">
+          <span class="big-btn-num">II</span>
+          <span class="big-btn-icon">⚖</span>
+          <span class="big-btn-title">Leilão</span>
+          <span class="big-btn-desc">Crie uma sala ou entre com o código do leiloeiro</span>
+        </button>
+      </section>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 3: JOGOS PARA RECEBER (HUB)
+  ========================================================= -->
+  <main id="view-games" class="view hidden">
+    <div class="top-bar">
+      <button id="btn-games-back" class="btn-ghost-sm" type="button">← Início</button>
+      <div class="top-credits-pill">◈ <span id="games-credits">0</span> créditos</div>
+    </div>
+
+    <div class="section-container">
+      <header class="section-header">
+        <div class="section-eyebrow">SALÃO DE JOGOS</div>
+        <h2 class="section-title">Jogos para Receber</h2>
+        <div class="deco-divider"><span>◆</span></div>
+      </header>
+
+      <div class="launch-cta-grid">
+        <button id="btn-start-quiz" class="big-noir-btn" type="button">
+          <span class="big-btn-num">I</span>
+          <span class="big-btn-icon">📜</span>
+          <span class="big-btn-title">Quiz</span>
+          <span class="big-btn-desc">20 perguntas sorteadas (Geral &amp; Bíblico)<br /><strong>+50</strong> acerto · <strong>−5</strong> erro</span>
+        </button>
+
+        <button id="btn-start-slots" class="big-noir-btn big-noir-btn-gold" type="button">
+          <span class="big-btn-num">II</span>
+          <span class="big-btn-icon">🎰</span>
+          <span class="big-btn-title">Caça-Níqueis</span>
+          <span class="big-btn-desc">Aposte múltiplos de 5<br />2 iguais = <strong>2×</strong> · 3 iguais = <strong>4×</strong></span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 4: QUIZ
+  ========================================================= -->
+  <main id="view-quiz" class="view hidden">
+    <div class="top-bar">
+      <button id="btn-quiz-exit" class="btn-ghost-sm btn-danger-ghost" type="button">Encerrar &amp; Ver Ganhos</button>
+      <div class="top-credits-pill">◈ <span id="quiz-credits">0</span> créditos</div>
+    </div>
+
+    <div class="section-container quiz-container">
+      <div class="noir-card art-deco-frame quiz-card">
+        <div class="deco-corner tl"></div>
+        <div class="deco-corner tr"></div>
+        <div class="deco-corner bl"></div>
+        <div class="deco-corner br"></div>
+
+        <div class="quiz-meta-bar">
+          <span id="quiz-progress-text" class="quiz-badge">Pergunta 1 / 20</span>
+          <span id="quiz-category-badge" class="quiz-badge quiz-badge-cat">Conhecimento Geral</span>
+          <span id="quiz-round-net" class="quiz-badge quiz-badge-net">Saldo da rodada: 0</span>
+        </div>
+
+        <div class="quiz-progress-track">
+          <div id="quiz-progress-fill" class="quiz-progress-fill" style="width: 5%;"></div>
+        </div>
+
+        <h3 id="quiz-question-text" class="quiz-question">Carregando pergunta...</h3>
+
+        <div id="quiz-options" class="quiz-options"></div>
+
+        <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+
+        <div class="quiz-actions">
+          <button id="btn-quiz-next" class="btn btn-gold hidden" type="button">Próxima Pergunta →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 5: CAÇA-NÍQUEIS
+  ========================================================= -->
+  <main id="view-slots" class="view hidden">
+    <div class="top-bar">
+      <button id="btn-slots-exit" class="btn-ghost-sm" type="button">← Sair &amp; Ver Ganhos</button>
+      <div class="top-credits-pill">◈ <span id="slots-credits">0</span> créditos</div>
+    </div>
+
+    <div class="section-container slots-container">
+      <div class="noir-card art-deco-frame slots-machine">
+        <div class="deco-corner tl"></div>
+        <div class="deco-corner tr"></div>
+        <div class="deco-corner bl"></div>
+        <div class="deco-corner br"></div>
+
+        <header class="slots-header">
+          <div class="section-eyebrow">CLUBE CLANDESTINO</div>
+          <h2 class="section-title">Caça-Níqueis Noir</h2>
+          <div class="slots-payout-legend">
+            <span>2 símbolos iguais = <strong>2× aposta</strong></span>
+            <span class="demo-sep">◆</span>
+            <span>3 símbolos iguais = <strong>4× aposta</strong></span>
+          </div>
+        </header>
+
+        <div class="reels-stage">
+          <div class="reel-frame" id="reel-0"><span class="reel-symbol">💎</span></div>
+          <div class="reel-frame" id="reel-1"><span class="reel-symbol">🎩</span></div>
+          <div class="reel-frame" id="reel-2"><span class="reel-symbol">🎷</span></div>
+        </div>
+
+        <div id="slots-result-banner" class="slots-result-banner">
+          Escolha uma aposta múltipla de 5 e gire a roleta.
+        </div>
+
+        <div class="slots-bet-panel">
+          <label for="slots-bet-input">Valor da Aposta (múltiplo de 5)</label>
+          <div class="bet-stepper">
+            <button id="btn-bet-minus" class="btn btn-outline" type="button">−5</button>
+            <input id="slots-bet-input" type="number" step="5" min="5" value="10" inputmode="numeric" />
+            <button id="btn-bet-plus" class="btn btn-outline" type="button">+5</button>
+          </div>
+          <div class="quick-chips">
+            <button class="chip-btn" data-bet="5" type="button">5</button>
+            <button class="chip-btn" data-bet="10" type="button">10</button>
+            <button class="chip-btn" data-bet="25" type="button">25</button>
+            <button class="chip-btn" data-bet="50" type="button">50</button>
+            <button class="chip-btn" data-bet="100" type="button">100</button>
+          </div>
+        </div>
+
+        <button id="btn-spin-slots" class="btn btn-gold btn-full btn-lg" type="button">
+          GIRAR ROLETA
+        </button>
+
+        <div class="slots-session-bar">
+          <span>Giros: <strong id="slots-stat-spins">0</strong></span>
+          <span>Balanço da sessão: <strong id="slots-stat-net">0</strong></span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 6: HUB DO LEILÃO (CRIAR OU ENTRAR)
+  ========================================================= -->
+  <main id="view-auction-hub" class="view hidden">
+    <div class="top-bar">
+      <button id="btn-auction-hub-back" class="btn-ghost-sm" type="button">← Início</button>
+      <div class="top-credits-pill">◈ <span id="auction-hub-credits">0</span> créditos</div>
+    </div>
+
+    <div class="section-container">
+      <header class="section-header">
+        <div class="section-eyebrow">CASA DE LEILÕES</div>
+        <h2 class="section-title">Entrar no Salão</h2>
+        <div class="deco-divider"><span>◆</span></div>
+      </header>
+
+      <div class="auction-hub-grid">
+        <div class="noir-card art-deco-frame hub-panel">
+          <div class="deco-corner tl"></div>
+          <div class="deco-corner tr"></div>
+          <div class="deco-corner bl"></div>
+          <div class="deco-corner br"></div>
+          <div class="hub-icon">⚖</div>
+          <h3>Iniciar Sala de Leilão</h3>
+          <p>Hospede o leilão como Leiloeiro. Defina valores iniciais, comande o <em>Dolê Uma, Duas, Três</em> e distribua bônus.</p>
+          <button id="btn-create-room" class="btn btn-gold btn-full btn-lg" type="button">Criar Nova Sala</button>
+        </div>
+
+        <div class="noir-card art-deco-frame hub-panel">
+          <div class="deco-corner tl"></div>
+          <div class="deco-corner tr"></div>
+          <div class="deco-corner bl"></div>
+          <div class="deco-corner br"></div>
+          <div class="hub-icon">🔑</div>
+          <h3>Participar com Código</h3>
+          <p>Digite o código exibido na tela do Leiloeiro para entrar na sala e disputar os lotes ao vivo.</p>
+          <form id="join-room-form" class="join-room-form">
+            <input id="join-room-code" type="text" maxlength="8" placeholder="CÓDIGO DA SALA" required autocomplete="off" />
+            <button type="submit" class="btn btn-outline btn-full btn-lg">Entrar na Sala</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       VIEW 7: SALA DE LEILÃO AO VIVO
+  ========================================================= -->
+  <main id="view-auction-room" class="view auction-room-view hidden">
+    <!-- Top Room Header -->
+    <header class="room-topbar">
+      <div class="room-code-group">
+        <button id="btn-leave-room" class="btn-ghost-sm" type="button">← Sair</button>
+        <button id="btn-copy-code" class="room-code-pill" type="button" title="Clique para copiar o código da sala">
+          <span class="live-dot"></span>
+          <span class="room-code-label">SALA</span>
+          <strong id="room-code-display">------</strong>
+          <span class="copy-hint">📋</span>
+        </button>
+      </div>
+
+      <div class="room-meta-right">
+        <span id="room-role-badge" class="role-badge">Participante</span>
+        <div id="room-user-credits-pill" class="top-credits-pill">◈ <span id="room-user-credits">0</span></div>
+      </div>
+    </header>
+
+    <!-- Center Auction Stage -->
+    <section class="auction-stage" id="auction-stage">
+      <div class="stage-spotlight" aria-hidden="true"></div>
+
+      <!-- Optional Item Title & Round Indicator -->
+      <div class="stage-top-meta">
+        <span id="stage-round-pill" class="stage-pill">RODADA #1</span>
+        <span id="stage-status-pill" class="stage-pill stage-pill-status">Aguardando Lote</span>
+      </div>
+
+      <h2 id="stage-item-title" class="stage-item-title hidden"></h2>
+
+      <!-- Dole Countdown Banner -->
+      <div id="dole-banner" class="dole-banner hidden" aria-live="assertive">
+        <span id="dole-text">DOLÊ UMA...</span>
+      </div>
+
+      <!-- Winner Reveal Spotlight (rises & grows ABOVE the value) -->
+      <div id="winner-reveal" class="winner-reveal" aria-live="polite">
+        <div class="winner-crown">✦ ARREMATADO ✦</div>
+        <div class="winner-avatar-frame">
+          <img id="winner-avatar-img" src="" alt="Vencedor do leilão" />
+        </div>
+        <div id="winner-name" class="winner-name">---</div>
+      </div>
+
+      <!-- Center Active Value (slides DOWN when winner appears, flashes during Dole) -->
+      <div id="center-value-wrap" class="center-value-wrap">
+        <div id="center-value-label" class="center-value-label">VALOR INICIAL</div>
+        <div id="center-value-display" class="center-value-display">
+          <span class="center-coin">◈</span>
+          <span id="center-value-number">—</span>
+        </div>
+        <div id="center-leader-note" class="center-leader-note">Aguardando o leiloeiro definir o valor inicial</div>
+      </div>
+
+      <!-- HOST CONTROLS (mobile-friendly & compact) -->
+      <div id="host-controls" class="host-controls hidden">
+        <!-- Setup / New Auction Panel -->
+        <div id="host-setup-panel" class="host-panel">
+          <div class="host-inputs-row">
+            <div class="host-input-col">
+              <label for="host-initial-value">Valor Inicial (créditos)</label>
+              <input id="host-initial-value" type="number" min="1" step="1" placeholder="Ex: 50" inputmode="numeric" />
+            </div>
+            <div class="host-input-col host-input-title">
+              <label for="host-item-input">Item do Lote (opcional)</label>
+              <input id="host-item-input" type="text" maxlength="40" placeholder="Ex: Relógio de Bolso 1934" />
+            </div>
+          </div>
+          <div class="host-btn-row">
+            <button id="btn-release-auction" class="btn btn-gold btn-lg" type="button">Liberar Leilão</button>
+            <button id="btn-bonus-all" class="btn btn-outline" type="button">🎁 Bônus p/ Todos</button>
+          </div>
+        </div>
+
+        <!-- Active Auction Host Actions -->
+        <div id="host-live-panel" class="host-panel hidden">
+          <div class="host-btn-row">
+            <button id="btn-start-dole" class="btn btn-crimson btn-lg" type="button">🔨 Dolê Uma, Duas, Três</button>
+            <button id="btn-cancel-dole" class="btn btn-outline hidden" type="button">Cancelar Contagem</button>
+            <button id="btn-bonus-all-live" class="btn btn-outline" type="button">🎁 Bônus p/ Todos</button>
+          </div>
+          <p class="host-hint">Toque na foto de qualquer participante abaixo para conceder bônus individual.</p>
+        </div>
+
+        <!-- Post-Winner Host Actions -->
+        <div id="host-post-panel" class="host-panel hidden">
+          <div class="host-btn-row">
+            <button id="btn-new-auction" class="btn btn-gold btn-lg" type="button">✦ Preparar Novo Leilão</button>
+            <button id="btn-bonus-all-post" class="btn btn-outline" type="button">🎁 Bônus p/ Todos</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PARTICIPANT BIDDING CONTROLS -->
+      <div id="bidder-controls" class="bidder-controls hidden">
+        <div id="bidder-waiting-msg" class="bidder-waiting-msg">
+          Aguardando o leiloeiro liberar a rodada...
+        </div>
+        <div id="bidder-active-panel" class="bidder-active-panel hidden">
+          <div class="bid-min-info">
+            Lance mínimo: <strong id="bid-min-display">0</strong> créditos
+          </div>
+          <div class="bid-input-row">
+            <input id="bid-amount-input" type="number" inputmode="numeric" placeholder="Seu lance" />
+            <button id="btn-submit-bid" class="btn btn-gold" type="button">Dar Lance</button>
+          </div>
+          <div class="quick-bid-row">
+            <button id="btn-qbid-min" class="chip-btn" type="button">Mínimo</button>
+            <button id="btn-qbid-plus8" class="chip-btn" type="button">+8</button>
+            <button id="btn-qbid-plus15" class="chip-btn" type="button">+15</button>
+            <button id="btn-qbid-plus50" class="chip-btn" type="button">+50</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Participants Dock -->
+    <footer class="participants-dock" aria-label="Participantes da sala">
+      <div class="dock-header">
+        <span class="dock-title">PARTICIPANTES NA SALA (<span id="participants-count">0</span>)</span>
+        <span id="dock-host-tip" class="dock-host-tip hidden">Clique em um avatar para dar bônus</span>
+      </div>
+      <div id="participants-strip" class="participants-strip">
+        <div class="participants-empty">Aguardando participantes entrarem com o código da sala...</div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================
+       MODAL: SELETOR DE AVATAR / FOTO DE PERFIL
+  ========================================================= -->
+  <div id="modal-avatar" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-avatar-title">
+    <div class="noir-card modal-card art-deco-frame">
+      <div class="deco-corner tl"></div>
+      <div class="deco-corner tr"></div>
+      <div class="deco-corner bl"></div>
+      <div class="deco-corner br"></div>
+
+      <div class="modal-header">
+        <h3 id="modal-avatar-title">Foto de Perfil</h3>
+        <button class="modal-close" data-close="modal-avatar" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="avatar-upload-box">
+        <label for="avatar-file-input" class="btn btn-gold btn-full upload-label">
+          📷 Enviar Foto do Dispositivo
+        </label>
+        <input id="avatar-file-input" type="file" accept="image/*" class="sr-only" />
+        <small class="field-hint">A imagem é redimensionada automaticamente para aparecer com nitidez na sala.</small>
+      </div>
+
+      <div class="deco-divider"><span>OU ESCOLHA UM RETRATO NOIR</span></div>
+
+      <div id="avatar-presets-grid" class="avatar-presets-grid"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: RESUMO DE GANHOS DOS JOGOS
+  ========================================================= -->
+  <div id="modal-summary" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-summary-title">
+    <div class="noir-card modal-card art-deco-frame summary-modal">
+      <div class="deco-corner tl"></div>
+      <div class="deco-corner tr"></div>
+      <div class="deco-corner bl"></div>
+      <div class="deco-corner br"></div>
+
+      <div class="summary-emblem" id="summary-emblem">✦</div>
+      <h3 id="modal-summary-title" class="summary-title">Resumo da Rodada</h3>
+      <div id="summary-stats" class="summary-stats"></div>
+      <div class="summary-balance">
+        Saldo atual: <strong id="summary-new-balance">0</strong> créditos
+      </div>
+      <button id="btn-summary-continue" class="btn btn-gold btn-full btn-lg" type="button">
+        Voltar aos Jogos
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: CONCEDER BÔNUS DE CRÉDITOS (ANFITRIÃO)
+  ========================================================= -->
+  <div id="modal-bonus" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-bonus-title">
+    <div class="noir-card modal-card art-deco-frame">
+      <div class="deco-corner tl"></div>
+      <div class="deco-corner tr"></div>
+      <div class="deco-corner bl"></div>
+      <div class="deco-corner br"></div>
+
+      <div class="modal-header">
+        <h3 id="modal-bonus-title">Conceder Bônus</h3>
+        <button class="modal-close" data-close="modal-bonus" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <div id="bonus-target-preview" class="bonus-target-preview"></div>
+
+      <div class="form-group">
+        <label for="bonus-amount-input">Quantidade de Créditos</label>
+        <input id="bonus-amount-input" type="number" min="1" step="5" value="25" inputmode="numeric" />
+      </div>
+
+      <div class="quick-chips">
+        <button class="chip-btn bonus-chip" data-bonus="10" type="button">+10</button>
+        <button class="chip-btn bonus-chip" data-bonus="25" type="button">+25</button>
+        <button class="chip-btn bonus-chip" data-bonus="50" type="button">+50</button>
+        <button class="chip-btn bonus-chip" data-bonus="100" type="button">+100</button>
+        <button class="chip-btn bonus-chip" data-bonus="250" type="button">+250</button>
+      </div>
+
+      <div class="modal-footer-btns">
+        <button class="btn btn-outline" data-close="modal-bonus" type="button">Cancelar</button>
+        <button id="btn-confirm-bonus" class="btn btn-gold" type="button">Enviar Bônus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDK (funciona em HTTP/HTTPS e também localmente) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/avatars.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/quiz-data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
