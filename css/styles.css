@@ -574,6 +574,9 @@ label {
   padding: 32px 24px 28px;
   text-align: center;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   box-shadow: var(--shadow-noir);
 }
 
