@@ -34,7 +34,7 @@ service cloud.firestore {
 
       // 1) Próprio usuário atualizando avatar, transferCode (se ainda não tinha) ou créditos (até 999.999)
       // 2) Anfitrião de uma sala ativa concedendo bônus ou debitando lote vencido (até 999.999)
-      // 3) Transferência recebida de outro jogador (1 a 100.000 créditos, exigindo débito idêntico na carteira do remetente)
+      // 3) Transferência recebida de outro jogador (somente crédito de +1 até +100.000, teto 999.999)
       allow update: if isSignedIn() && (
         (
           request.auth.uid == userId
@@ -61,15 +61,14 @@ service cloud.firestore {
           request.auth.uid != userId
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['credits', 'lastTransferId', 'lastTransferFrom', 'lastTransferAmount', 'updatedAt'])
+          && resource.data.credits is number
           && request.resource.data.credits is number
           && request.resource.data.credits > resource.data.credits
           && request.resource.data.credits <= 999999
           && request.resource.data.lastTransferAmount is number
           && request.resource.data.lastTransferAmount >= 1
           && request.resource.data.lastTransferAmount <= 100000
-          && request.resource.data.credits - resource.data.credits == request.resource.data.lastTransferAmount
-          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.credits
-             == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.credits - request.resource.data.lastTransferAmount
+          && (request.resource.data.credits - resource.data.credits) == request.resource.data.lastTransferAmount
         )
       );
 

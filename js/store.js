@@ -294,48 +294,57 @@
         const recipientRef = db.collection("users").doc(recipientUid);
         const transferId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-        return db.runTransaction(async (tx) => {
-          const [sSnap, rSnap] = await Promise.all([
-            tx.get(senderRef),
-            tx.get(recipientRef)
-          ]);
-          if (!sSnap.exists || !rSnap.exists) {
-            throw new Error("Conta não encontrada para realizar a transferência.");
-          }
-          const senderData = sSnap.data();
-          const recipientData = rSnap.data();
-          const senderCredits = Number(senderData.credits || 0);
-          const recipientCredits = Number(recipientData.credits || 0);
+        try {
+          return await db.runTransaction(async (tx) => {
+            const [sSnap, rSnap] = await Promise.all([
+              tx.get(senderRef),
+              tx.get(recipientRef)
+            ]);
+            if (!sSnap.exists || !rSnap.exists) {
+              throw new Error("Conta não encontrada para realizar a transferência.");
+            }
+            const senderData = sSnap.data();
+            const recipientData = rSnap.data();
+            const senderCredits = Math.round(Number(senderData.credits || 0));
+            const recipientCredits = Math.round(Number(recipientData.credits || 0));
 
-          if (val > senderCredits) {
+            if (val > senderCredits) {
+              throw new Error(
+                `Créditos insuficientes. Seu saldo é ${senderCredits.toLocaleString("pt-BR")} créditos.`
+              );
+            }
+            if (recipientCredits + val > MAX_CREDITS) {
+              throw new Error(
+                `${recipientData.firstName} ultrapassaria o limite máximo de 999.999 créditos.`
+              );
+            }
+
+            tx.update(senderRef, {
+              credits: senderCredits - val,
+              updatedAt: FieldValue.serverTimestamp()
+            });
+            tx.update(recipientRef, {
+              credits: recipientCredits + val,
+              lastTransferId: transferId,
+              lastTransferFrom: senderData.firstName || "Jogador",
+              lastTransferAmount: val,
+              updatedAt: FieldValue.serverTimestamp()
+            });
+
+            return {
+              recipientName: recipientData.firstName || "Destinatário",
+              amount: val,
+              newSenderCredits: senderCredits - val
+            };
+          });
+        } catch (err) {
+          if (err && err.code === "permission-denied") {
             throw new Error(
-              `Créditos insuficientes. Seu saldo é ${senderCredits.toLocaleString("pt-BR")} créditos.`
+              "Permissão bloqueada no Firebase. Atualize e publique as regras do arquivo firestore.rules no Firebase Console (Firestore → Regras)."
             );
           }
-          if (recipientCredits + val > MAX_CREDITS) {
-            throw new Error(
-              `${recipientData.firstName} ultrapassaria o limite máximo de 999.999 créditos.`
-            );
-          }
-
-          tx.update(senderRef, {
-            credits: senderCredits - val,
-            updatedAt: FieldValue.serverTimestamp()
-          });
-          tx.update(recipientRef, {
-            credits: recipientCredits + val,
-            lastTransferId: transferId,
-            lastTransferFrom: senderData.firstName,
-            lastTransferAmount: val,
-            updatedAt: FieldValue.serverTimestamp()
-          });
-
-          return {
-            recipientName: recipientData.firstName,
-            amount: val,
-            newSenderCredits: senderCredits - val
-          };
-        });
+          throw err;
+        }
       },
 
       async createRoom() {
